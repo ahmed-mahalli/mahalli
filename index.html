@@ -122,7 +122,7 @@ function build(prods){
  [title,close,el('label',{text:'اسم المحل'}),shop,el('label',{text:'الزبون'}),cust,el('label',{text:'التاريخ'}),date,el('h3',{text:'ضيف المنتجات',style:'margin:8px 0 0'}),search,list,el('h3',{text:'البنود',style:'margin:8px 0 0'}),lines,el('label',{text:'خصم'}),disc,total,msg,make,prev].forEach(function(n){ov.appendChild(n)});
  document.body.appendChild(ov);renderList();renderLines()}
 function tick(){
- var on=!!document.querySelector('.file-nav');
+ var on=!!document.querySelector('.file-nav')&&!/\/home(\/|$)/.test(location.hash+location.pathname);
  if(on&&!btn){btn=el('button',{text:'🧾 بيان أسعار',style:'position:fixed;bottom:16px;left:16px;z-index:9999;padding:12px 16px;border:0;border-radius:24px;background:#0f766e;color:#fff;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.3);font-family:'+FONT});btn.onclick=open;document.body.appendChild(btn)}
  if(btn)btn.style.display=(on&&!ov)?'block':'none'}
 setInterval(tick,600);
