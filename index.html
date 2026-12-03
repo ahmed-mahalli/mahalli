@@ -19,6 +19,117 @@
 <div id="root"></div>
 <script type="module" src="./bundle.js"></script>
 <script>
+(function(){
+if(window.__mhQuote)return;window.__mhQuote=1;
+var SHOPK='mahalli.quote.shop.v1';
+function el(t,a,k){var e=document.createElement(t);if(a)for(var x in a){if(x==='style')e.style.cssText=a[x];else if(x==='text')e.textContent=a[x];else e[x]=a[x]}(k||[]).forEach(function(c){e.appendChild(c)});return e}
+function readKey(key){return new Promise(function(res){try{var q=indexedDB.open('mahalli-store');q.onerror=function(){res(null)};q.onsuccess=function(){try{var g=q.result.transaction('kv').objectStore('kv').get(key);g.onsuccess=function(){var v=g.result;try{res(typeof v==='string'?JSON.parse(v):v)}catch(e){res(null)}};g.onerror=function(){res(null)}}catch(e){res(null)}}}catch(e){res(null)}})}
+function num(s){s=String(s==null?'':s).replace(/[\u0660-\u0669]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[\u06F0-\u06F9]/g,function(d){return d.charCodeAt(0)-1776}).replace(/\u066B/g,'.').replace(/,/g,'.').trim();var n=parseFloat(s);return isFinite(n)?n:NaN}
+function fmt(n){var r=Math.round(n*100)/100;return r.toLocaleString('en-US',{maximumFractionDigits:2})}
+function today(){var d=new Date();return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()}
+var FONT='Tahoma, "Segoe UI", Arial, sans-serif';
+function draw(d){
+var W=900,M=40,rows=d.items,H0=300,RH=84,H=H0+rows.length*RH+260;
+var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
+x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';x.textBaseline='middle';
+x.fillStyle='#0f766e';x.fillRect(0,0,W,150);
+x.fillStyle='#fff';x.textAlign='center';x.font='bold 54px '+FONT;x.fillText(d.shop||'بيان أسعار',W/2,60);
+x.font='30px '+FONT;x.fillText(d.shop?'بيان أسعار':'',W/2,112);
+x.fillStyle='#111';x.textAlign='right';x.font='28px '+FONT;
+x.fillText('التاريخ: '+d.date,W-M,195);
+if(d.customer)x.fillText('السيد/ة: '+d.customer,W-M,240);
+var y=H0-30;
+x.fillStyle='#e6f4f1';x.fillRect(M,y,W-2*M,56);
+x.fillStyle='#0f766e';x.font='bold 26px '+FONT;
+x.textAlign='right';x.fillText('الصنف',W-M-14,y+28);
+x.textAlign='center';x.fillText('الكمية',410,y+28);x.fillText('السعر',275,y+28);x.fillText('الإجمالي',125,y+28);
+y+=56;
+rows.forEach(function(r,i){
+ if(i%2===1){x.fillStyle='#f7f7f7';x.fillRect(M,y,W-2*M,RH)}
+ x.fillStyle='#111';x.textAlign='right';x.font='bold 27px '+FONT;
+ var nm=r.name,maxw=400;
+ while(x.measureText(nm).width>maxw&&nm.length>3)nm=nm.slice(0,-2);
+ if(nm!==r.name)nm+='…';
+ var sub=[r.size?'مقاس '+r.size:'',r.color||''].filter(Boolean).join(' - ');
+ if(sub){x.fillText(nm,W-M-14,y+30);x.font='22px '+FONT;x.fillStyle='#555';x.fillText(sub,W-M-14,y+62)}
+ else x.fillText(nm,W-M-14,y+RH/2);
+ x.fillStyle='#111';x.font='27px '+FONT;x.textAlign='center';
+ x.fillText(fmt(r.qty),410,y+RH/2);x.fillText(fmt(r.price),275,y+RH/2);x.fillText(fmt(r.qty*r.price),125,y+RH/2);
+ x.strokeStyle='#ddd';x.lineWidth=1;x.beginPath();x.moveTo(M,y+RH);x.lineTo(W-M,y+RH);x.stroke();
+ y+=RH});
+y+=34;x.textAlign='right';x.fillStyle='#111';x.font='28px '+FONT;
+var sub=rows.reduce(function(s,r){return s+r.qty*r.price},0);
+if(d.discount>0){x.fillText('المجموع: '+fmt(sub)+' جنيه',W-M,y);y+=48;x.fillText('خصم: '+fmt(d.discount)+' جنيه',W-M,y);y+=56}
+x.fillStyle='#0f766e';x.font='bold 40px '+FONT;x.fillText('الإجمالي: '+fmt(Math.max(0,sub-(d.discount||0)))+' جنيه',W-M,y+10);
+y+=80;x.fillStyle='#777';x.font='22px '+FONT;x.textAlign='center';x.fillText('الأسعار بالجنيه المصري. شكراً لتعاملكم معنا',W/2,y);
+var out=document.createElement('canvas');out.width=W;out.height=Math.min(H,y+50);out.getContext('2d').drawImage(c,0,0);
+return out}
+var ov=null,btn=null;
+function open(){
+ if(ov)return;
+ Promise.all([readKey('products.v1'),readKey('purchases.v1'),readKey('sales.v1')]).then(function(r){
+  var prods=Array.isArray(r[0])?r[0]:[],pu=Array.isArray(r[1])?r[1]:[],sa=Array.isArray(r[2])?r[2]:[];
+  prods.forEach(function(p){p._av=(Number(p.stock)||0)+pu.filter(function(g){return g.pid===p.id}).reduce(function(s,g){return s+g.qty},0)-sa.filter(function(g){return g.pid===p.id}).reduce(function(s,g){return s+g.qty},0)});
+  build(prods)})}
+function build(prods){
+ var items=[];
+ ov=el('div',{style:'position:fixed;inset:0;z-index:99999;background:#fff;overflow:auto;direction:rtl;font-family:'+FONT+';padding:14px 14px 90px;font-size:16px;color:#111'});
+ var inp='width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:8px;margin:4px 0 10px';
+ var title=el('h2',{text:'بيان أسعار',style:'margin:0 0 10px;color:#0f766e'});
+ var close=el('button',{text:'إغلاق',style:'position:absolute;left:14px;top:14px;padding:8px 14px;border:1px solid #bbb;border-radius:8px;background:#fff;font-size:15px'});
+ close.onclick=function(){document.body.removeChild(ov);ov=null};
+ var shop=el('input',{type:'text',placeholder:'اسم المحل',style:inp});try{shop.value=localStorage.getItem(SHOPK)||''}catch(e){}
+ var cust=el('input',{type:'text',placeholder:'اسم الزبون (اختياري)',style:inp});
+ var date=el('input',{type:'text',value:today(),style:inp});
+ var disc=el('input',{type:'text',inputMode:'decimal',placeholder:'خصم (اختياري)',style:inp});
+ var search=el('input',{type:'text',placeholder:'دوّر على منتج وادوس عليه عشان يتضاف',style:inp});
+ var list=el('div'),lines=el('div'),total=el('div',{style:'font-size:22px;font-weight:bold;color:#0f766e;margin:12px 0'}),msg=el('div',{style:'color:#b45309;margin:8px 0'});
+ var mk=function(t,bg,fg){return el('button',{text:t,style:'padding:12px 16px;border:0;border-radius:10px;background:'+bg+';color:'+fg+';font-size:17px;margin:4px 0 4px 8px'})};
+ var make=mk('اعمل صورة البيان','#0f766e','#fff');var prev=el('div');
+ function renderList(){
+  list.innerHTML='';var q=search.value.trim();
+  prods.filter(function(p){return !q||(p.name+' '+(p.size||'')+' '+(p.color||'')+' '+(p.cat||'')).indexOf(q)>=0}).slice(0,25).forEach(function(p){
+   var b=el('button',{style:'display:block;width:100%;text-align:right;padding:10px;margin:3px 0;border:1px solid #cde;border-radius:8px;background:#f4faf9;font-size:16px',text:p.name+(p.size?' - مقاس '+p.size:'')+(p.color?' - '+p.color:'')+' | '+fmt(Number(p.price)||0)+' ج | متاح '+fmt(p._av)});
+   b.onclick=function(){var f=items.filter(function(i){return i.id===p.id})[0];if(f)f.qty=String(num(f.qty)+1);else items.push({id:p.id,name:p.name,size:p.size||'',color:p.color||'',qty:'1',price:String(Number(p.price)||0)});renderLines()};
+   list.appendChild(b)});
+  if(!prods.length)list.appendChild(el('div',{text:'مفيش منتجات في المخزون لسه.',style:'color:#777'}))}
+ function calc(){var s=0;items.forEach(function(i){var q=num(i.qty),p=num(i.price);if(q>0&&p>=0)s+=q*p});var d=num(disc.value)||0;total.textContent='الإجمالي: '+fmt(Math.max(0,s-d))+' جنيه'}
+ function renderLines(){lines.innerHTML='';
+  items.forEach(function(i,ix){
+   var row=el('div',{style:'border:1px solid #ddd;border-radius:10px;padding:8px;margin:6px 0'});
+   row.appendChild(el('div',{text:i.name+(i.size?' - مقاس '+i.size:'')+(i.color?' - '+i.color:''),style:'font-weight:bold;margin-bottom:4px'}));
+   var q=el('input',{type:'text',inputMode:'decimal',value:i.qty,style:'width:70px;padding:8px;font-size:16px;border:1px solid #bbb;border-radius:8px'});
+   var p=el('input',{type:'text',inputMode:'decimal',value:i.price,style:'width:100px;padding:8px;font-size:16px;border:1px solid #bbb;border-radius:8px'});
+   q.oninput=function(){i.qty=q.value;calc()};p.oninput=function(){i.price=p.value;calc()};
+   var rm=el('button',{text:'مسح',style:'padding:8px 12px;border:1px solid #c33;color:#c33;background:#fff;border-radius:8px;margin-right:8px'});rm.onclick=function(){items.splice(ix,1);renderLines()};
+   row.appendChild(el('span',{text:'الكمية '}));row.appendChild(q);row.appendChild(el('span',{text:'  السعر '}));row.appendChild(p);row.appendChild(rm);lines.appendChild(row)});
+  calc()}
+ search.oninput=renderList;disc.oninput=calc;
+ make.onclick=function(){
+  msg.textContent='';prev.innerHTML='';
+  var rows=[];for(var k=0;k<items.length;k++){var i=items[k],q=num(i.qty),p=num(i.price);if(!(q>0)||!(p>=0)){msg.textContent='راجع الكمية والسعر في «'+i.name+'».';return}rows.push({name:i.name,size:i.size,color:i.color,qty:q,price:p})}
+  if(!rows.length){msg.textContent='ضيف منتج واحد على الأقل.';return}
+  var d=num(disc.value)||0;try{localStorage.setItem(SHOPK,shop.value.trim())}catch(e){}
+  var cv=draw({shop:shop.value.trim(),customer:cust.value.trim(),date:date.value.trim()||today(),items:rows,discount:d});
+  cv.toBlob(function(bl){
+   if(!bl){msg.textContent='معرفتش أعمل الصورة.';return}
+   var url=URL.createObjectURL(bl),fn='بيان-أسعار-'+Date.now()+'.jpg';
+   var im=el('img',{src:url,style:'width:100%;border:1px solid #ccc;border-radius:8px;margin-top:8px'});
+   var share=mk('ابعتها (واتساب وغيره)','#25d366','#fff'),dl=mk('نزّل الصورة','#e5e7eb','#111');
+   share.onclick=function(){try{var f=new File([bl],fn,{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'بيان أسعار'}).catch(function(){});else{msg.textContent='المشاركة مش شغالة على الجهاز ده، نزّل الصورة وابعتها من المعرض.'}}catch(e){msg.textContent='المشاركة مش شغالة، نزّل الصورة.'}};
+   dl.onclick=function(){var a=el('a',{href:url,download:fn});document.body.appendChild(a);a.click();document.body.removeChild(a)};
+   prev.appendChild(share);prev.appendChild(dl);prev.appendChild(im)},'image/jpeg',0.92)};
+ [title,close,el('label',{text:'اسم المحل'}),shop,el('label',{text:'الزبون'}),cust,el('label',{text:'التاريخ'}),date,el('h3',{text:'ضيف المنتجات',style:'margin:8px 0 0'}),search,list,el('h3',{text:'البنود',style:'margin:8px 0 0'}),lines,el('label',{text:'خصم'}),disc,total,msg,make,prev].forEach(function(n){ov.appendChild(n)});
+ document.body.appendChild(ov);renderList();renderLines()}
+function tick(){
+ var on=!!document.querySelector('.file-nav');
+ if(on&&!btn){btn=el('button',{text:'🧾 بيان أسعار',style:'position:fixed;bottom:16px;left:16px;z-index:9999;padding:12px 16px;border:0;border-radius:24px;background:#0f766e;color:#fff;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.3);font-family:'+FONT});btn.onclick=open;document.body.appendChild(btn)}
+ if(btn)btn.style.display=(on&&!ov)?'block':'none'}
+setInterval(tick,600);
+})();
+
+</script>
+<script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('./sw.js').catch(function () {});
