@@ -1,4 +1,4 @@
-const CACHE='mahalli-v13';
+const CACHE='mahalli-v14';
 const ASSETS=['./','./index.html','./bundle.js','./version.json','./bundle.css','./chunk-7FGZIK5J.js','./chunk-LFLLNV5W.js','./chunk-7F5J4RVK.js','./chunk-SQE76S5B.js','./chunk-W6D3T76N.js','./manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
