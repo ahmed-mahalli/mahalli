@@ -136,5 +136,52 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
+<script>
+(function(){
+if(window.__mhUpd)return;window.__mhUpd=1;
+var BUILD='v13';
+function css(){
+ if(document.getElementById('mh-upd-css'))return;
+ var s=document.createElement('style');s.id='mh-upd-css';
+ s.textContent='#mh-upd-bar{position:fixed;top:0;left:0;right:0;z-index:99999;background:#0f766e;color:#fff;font-family:Tahoma,Arial,sans-serif;direction:rtl;padding:10px 12px;display:flex;align-items:center;gap:10px;justify-content:space-between;box-shadow:0 2px 8px rgba(0,0,0,.25);font-size:15px;line-height:1.4}#mh-upd-bar b{font-weight:700}#mh-upd-bar button{background:#fff;color:#0f766e;border:0;border-radius:8px;padding:8px 14px;font-size:15px;font-weight:700;font-family:inherit;white-space:nowrap}#mh-upd-pill{position:fixed;right:14px;bottom:16px;z-index:9998;background:#fff;color:#0f766e;border:1px solid #0f766e;border-radius:999px;padding:8px 13px;font-size:13px;font-family:Tahoma,Arial,sans-serif;direction:rtl;box-shadow:0 2px 6px rgba(0,0,0,.18)}';
+ document.head.appendChild(s);
+}
+function force(){
+ try{if('caches' in window){caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).catch(function(){})}}catch(e){}
+ try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations){navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).catch(function(){})}}catch(e){}
+ setTimeout(function(){
+  var base=location.href.split('#')[0].split('?')[0];
+  location.replace(base+'?u='+Date.now()+(location.hash||''));
+ },350);
+}
+function bar(){
+ css();if(document.getElementById('mh-upd-bar'))return;
+ var d=document.createElement('div');d.id='mh-upd-bar';
+ var t=document.createElement('span');t.innerHTML='في نسخة جديدة من التطبيق <b>'+BUILD+'</b>';
+ var b=document.createElement('button');b.type='button';b.textContent='حدّث';b.onclick=force;
+ d.appendChild(t);d.appendChild(b);document.body.appendChild(d);
+}
+function pill(){
+ css();if(document.getElementById('mh-upd-pill'))return;
+ var b=document.createElement('button');b.id='mh-upd-pill';b.type='button';b.textContent='تحديث التطبيق';b.onclick=force;
+ document.body.appendChild(b);
+}
+function check(){
+ try{
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){
+   if(d&&d.version&&String(d.version)!==BUILD)bar();
+  }).catch(function(){});
+ }catch(e){}
+}
+function boot(){
+ if(document.body){pill();check()}
+ else setTimeout(boot,300)
+}
+boot();
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')check()});
+window.addEventListener('online',check);
+setInterval(check,60000);
+})();
+</script>
 </body>
 </html>
