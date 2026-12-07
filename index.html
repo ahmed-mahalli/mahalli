@@ -17,7 +17,7 @@
 </head>
 <body>
 <div id="root"></div>
-<script type="module" src="./bundle-9d2b056c.js"></script>
+<script type="module" src="./bundle-f6b86df7.js"></script>
 <script>
 (function(){
 if(window.__mhQuote)return;window.__mhQuote=1;
@@ -139,7 +139,7 @@ if ('serviceWorker' in navigator) {
 <script>
 (function(){
 if(window.__mhUpd)return;window.__mhUpd=1;
-var BUILD='v16';
+var BUILD='v17';
 function css(){
  if(document.getElementById('mh-upd-css'))return;
  var s=document.createElement('style');s.id='mh-upd-css';
@@ -157,7 +157,7 @@ function force(){
 function bar(){
  css();if(document.getElementById('mh-upd-bar'))return;
  var d=document.createElement('div');d.id='mh-upd-bar';
- var t=document.createElement('span');t.innerHTML='في نسخة جديدة من التطبيق <b>'+BUILD+'</b>';
+ var t=document.createElement('span');t.innerHTML='في نسخة جديدة من التطبيق <b>'+(window.__mhNewVer||BUILD)+'</b>';
  var b=document.createElement('button');b.type='button';b.textContent='حدّث';b.onclick=force;
  d.appendChild(t);d.appendChild(b);document.body.appendChild(d);
 }
@@ -169,12 +169,12 @@ function pill(){
 function check(){
  try{
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){
-   if(d&&d.version&&String(d.version)!==BUILD)bar();
+   if(d&&d.version&&String(d.version)!==BUILD){window.__mhNewVer=String(d.version);bar()}
   }).catch(function(){});
  }catch(e){}
 }
 function boot(){
- if(document.body){pill();check()}
+ if(document.body){check()}
  else setTimeout(boot,300)
 }
 boot();
