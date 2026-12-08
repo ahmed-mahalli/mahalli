@@ -8,9 +8,19 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f4efec",
-  "theme_color": "#ffffff",
+  "theme_color": "#f4efec",
   "icons": [
-    { "src": "/mahalli/hub/icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/mahalli/hub/icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable" }
+    {
+      "src": "/mahalli/hub/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/mahalli/hub/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
   ]
 }
