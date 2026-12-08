@@ -1,8 +1,18 @@
-const CACHE = 'hub-shell-v4';
+const CACHE = 'hub-shell-v5';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './manifest.webmanifest', './icon.svg'];
+const LOCAL = [
+  './local/index.html', './local/bundle.css', './local/bundle-f6b86df7.js',
+  './local/chunk-7F5J4RVK-5fb9793f.js', './local/chunk-7FGZIK5J-29aa3ba5.js',
+  './local/chunk-LFLLNV5W-e5085169.js', './local/chunk-W6D3T76N.js', './local/chunk-SQE76S5B.js'
+];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS))
+      .then(() => caches.open(CACHE).then((c) => c.addAll(LOCAL).catch(() => {})))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
