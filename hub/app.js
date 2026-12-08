@@ -230,7 +230,8 @@
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k) out[k] = maybeParse(localStorage.getItem(k));
+        if (!k || k === 'hub.lock.v1') continue; /* قفل الصفحة ملك الجهاز ده، مش جزء من البيانات */
+        out[k] = maybeParse(localStorage.getItem(k));
       }
     } catch (e) {}
     return out;
@@ -438,6 +439,7 @@
     var lsN = 0;
     try {
       Object.keys(r.ls).forEach(function (k) {
+        if (k === 'hub.lock.v1') return;
         var v = r.ls[k];
         localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
         lsN++;
