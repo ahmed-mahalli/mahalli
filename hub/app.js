@@ -196,16 +196,20 @@
       q.onsuccess = function () { res(q.result); };
     });
   }
+  function maybeParse(v) {
+    if (typeof v !== 'string') return v;
+    try { return JSON.parse(v); } catch (e) { return v; }
+  }
   function dumpIdb() {
     return openIdb().then(function (db) {
       return new Promise(function (res, rej) {
         var out = {};
-        if (!db.objectStoreNames || db.objectStoreNames.length === 0 || !db.objectStoreNames.contains('kv')) { res(out); return; }
+        if (!db.objectStoreNames || !db.objectStoreNames.contains('kv')) { res(out); return; }
         var st = db.transaction('kv', 'readonly').objectStore('kv');
         var ks = st.getAllKeys(), vs = st.getAll();
         st.transaction.oncomplete = function () {
           var keys = ks.result || [], vals = vs.result || [];
-          for (var i = 0; i < keys.length; i++) out[keys[i]] = vals[i];
+          for (var i = 0; i < keys.length; i++) out[keys[i]] = maybeParse(vals[i]);
           res(out);
         };
         st.transaction.onerror = function () { rej(st.transaction.error); };
@@ -217,22 +221,33 @@
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k && k.indexOf('mahalli') === 0) out[k] = localStorage.getItem(k);
+        if (k) out[k] = maybeParse(localStorage.getItem(k));
       }
     } catch (e) {}
     return out;
   }
   function setMsg(t) { var m = document.getElementById('localMsg'); if (m) m.textContent = t; }
+  function showBox(txt, apply) {
+    var ta = document.getElementById('localIO');
+    if (ta) { ta.hidden = false; ta.value = txt; }
+    var ap = document.getElementById('localApply');
+    if (ap) ap.hidden = !apply;
+  }
   function exportAll() {
-    var payload = { app: 'mahalli', kind: 'backup', version: 1, at: new Date().toISOString(), ls: dumpLs(), idb: {} };
+    var payload = {
+      app: 'mahalli', kind: 'backup', version: 2, at: new Date().toISOString(),
+      mahalliLocalStorage: {}, indexedDB: { 'mahalli-store': { kv: {} } }
+    };
     return dumpIdb().catch(function () { return {}; }).then(function (idb) {
-      payload.idb = idb;
-      var txt = JSON.stringify(payload);
+      payload.mahalliLocalStorage = dumpLs();
+      payload.indexedDB['mahalli-store'].kv = idb;
+      var txt = JSON.stringify(payload, null, 2);
+      showBox(txt, false);
       var ta = document.getElementById('localIO');
-      if (ta) { ta.hidden = false; ta.value = txt; ta.focus(); ta.select(); }
-      var ap = document.getElementById('localApply');
-      if (ap) ap.hidden = true;
-      setMsg('جاهزة — ' + ar(Math.max(1, Math.round(txt.length / 1024))) + ' كيلوبايت. انسخ النص كله واحفظه عندك.');
+      if (ta) { try { ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; } catch (e) {} }
+      var keys = Object.keys(payload.mahalliLocalStorage).length;
+      var recs = Object.keys(idb).length;
+      setMsg('جاهزة: ' + ar(keys) + ' مفتاح + ' + ar(recs) + ' سجل · ' + ar(Math.max(1, Math.round(txt.length / 1024))) + ' كيلوبايت. دوس في الصندوق واختار الكل وانسخ.');
       return txt;
     });
   }
@@ -241,26 +256,64 @@
       return new Promise(function (res, rej) {
         if (!db.objectStoreNames || !db.objectStoreNames.contains('kv')) { res(0); return; }
         var tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), n = 0;
-        Object.keys(obj || {}).forEach(function (k) { st.put(obj[k], k); n++; });
+        Object.keys(obj || {}).forEach(function (k) {
+          var v = obj[k];
+          st.put(typeof v === 'string' ? v : JSON.stringify(v), k);
+          n++;
+        });
         tx.oncomplete = function () { res(n); };
         tx.onerror = function () { rej(tx.error); };
+        tx.onabort = function () { rej(tx.error || new Error('aborted')); };
       });
     });
   }
-  function importAll(txt) {
+  function readBackup(raw) {
+    var t = String(raw || '').trim();
+    if (!t) return { err: 'الصندوق فاضي — الصق نسخة JSON الأول.' };
     var data;
-    try { data = JSON.parse(txt); } catch (e) { setMsg('النص مش JSON صالح.'); return; }
-    if (!data || (!data.ls && !data.idb)) { setMsg('الملف مفيهوش بيانات محلّي.'); return; }
+    try { data = JSON.parse(t); } catch (e) {
+      return { err: 'النص مش JSON صالح (' + e.message + '). اتأكد إنك نسخت النص كله من غير ما تقطع منه حاجة.' };
+    }
+    var guard = 0;
+    while (typeof data === 'string' && guard < 3) {
+      try { data = JSON.parse(data); } catch (e) { break; }
+      guard++;
+    }
+    if (!data || typeof data !== 'object' || Object.prototype.toString.call(data) === '[object Array]') {
+      return { err: 'النص اللي لصقته مش كائن JSON فيه بيانات محلّي.' };
+    }
+    var ls = data.mahalliLocalStorage || data.ls || null;
+    var idb = data.indexedDB || data.idb || null;
+    if (idb && idb['mahalli-store'] && idb['mahalli-store'].kv) idb = idb['mahalli-store'].kv;
+    if (!ls && !idb) return { err: 'الملف مفيهوش بيانات محلّي: لازم يكون فيه mahalliLocalStorage أو indexedDB.' };
+    if (ls && typeof ls !== 'object') return { err: 'قسم mahalliLocalStorage مش مفاتيح وقيم.' };
+    if (idb && typeof idb !== 'object') return { err: 'قسم indexedDB مش مفاتيح وقيم.' };
+    return { ls: ls || {}, idb: idb || {} };
+  }
+  function importAll(txt) {
+    var r = readBackup(txt);
+    if (r.err) { setMsg(r.err); return; }
     var lsN = 0;
     try {
-      Object.keys(data.ls || {}).forEach(function (k) { localStorage.setItem(k, data.ls[k]); lsN++; });
-    } catch (e) {}
-    putIdb(data.idb).catch(function () { return 0; }).then(function (idbN) {
-      setMsg('اتحمّل: ' + ar(lsN) + ' مفتاح + ' + ar(idbN) + ' سجل. بعيد تحميل التطبيق.');
-      setTimeout(function () {
-        if (localFrame) localFrame.src = './local/index.html?r=' + Date.now();
-      }, 700);
+      Object.keys(r.ls).forEach(function (k) {
+        var v = r.ls[k];
+        localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+        lsN++;
+      });
+    } catch (e) { setMsg('حصل خطأ في الكتابة على الجهاز: ' + e.message); return; }
+    var idbN = Object.keys(r.idb || {}).length;
+    var reloaded = false;
+    function reload() {
+      if (reloaded) return;
+      reloaded = true;
+      if (localFrame) localFrame.src = './local/index.html?r=' + Date.now();
+    }
+    setMsg('تم استيراد ' + ar(lsN) + ' مفتاح' + (idbN ? ' + ' + ar(idbN) + ' سجل' : '') + '. بعيد تحميل التطبيق…');
+    putIdb(r.idb).then(reload).catch(function () {
+      setMsg('اتحمّل ' + ar(lsN) + ' مفتاح، وقاعدة البيانات ما اتحمّلتش — التطبيق هيعيد التحميل من التخزين المحلي.');
+      reload();
     });
+    setTimeout(reload, 1500);
   }
 
   /* ---------- routing ---------- */
