@@ -45,9 +45,13 @@
     <span id="localMsg">بيانات محلّي على الجهاز ده</span>
     <button type="button" class="lbtn" id="localExport">تصدير</button>
     <button type="button" class="lbtn" id="localImport">استيراد</button>
+    <button type="button" class="lbtn" id="localFileBtn">اختار ملف</button>
+    <button type="button" class="lbtn" id="localDownload">نزّل ملف النسخة</button>
   </div>
-  <textarea id="localIO" class="local-io" hidden spellcheck="false" placeholder="الصق نسخة JSON هنا ثم اضغط استيراد"></textarea>
+  <input type="file" id="localFile" accept=".json,.txt,.js,application/json,text/plain" hidden>
+  <textarea id="localIO" class="local-io" hidden spellcheck="false" placeholder="الصق نسخة JSON هنا ثم اضغط «طبّق الاستيراد»، أو دوس «اختار ملف» واختار ملف النسخة"></textarea>
   <button type="button" class="lbtn wide" id="localApply" hidden>طبّق الاستيراد</button>
+  <button type="button" class="lbtn wide" id="localCopy" hidden>انسخ النسخة</button>
 </div>
 
 
