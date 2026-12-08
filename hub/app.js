@@ -37,9 +37,10 @@
 
   /* ---------- التطبيقات ---------- */
   function renderApps() {
+    var pages = D.pages || [];
     view.innerHTML =
       group('', '', '<div class="list">' + D.apps.map(linkCard).join('') + '</div>', 'التطبيقات') +
-      group('', '', '<div class="list">' + D.pages.map(linkCard).join('') + '</div>', 'صفحات بتتابع بيها الشغل');
+      (pages.length ? group('', '', '<div class="list">' + pages.map(linkCard).join('') + '</div>', 'صفحات بتتابع بيها الشغل') : '');
   }
 
   /* ---------- الجاي ---------- */
@@ -108,9 +109,17 @@
     }).join('') + '</ul>';
   }
   function renderTasks() {
+    var open = D.tasksOpen || [], done = D.tasksDone || [];
+    if (!open.length && !done.length) {
+      view.innerHTML = '<section class="group">' +
+        '<h2 class="group-title">المهام</h2>' +
+        '<p class="group-note">المهام على جهازك بس — الصفحة دي بتعرض شغلك العام، ومفيش أي مهام محفوظة فيها.</p>' +
+        '</section>';
+      return;
+    }
     view.innerHTML =
-      group('', 'اللي لسه مفتوحة، الأقرب ميعادًا الأول.', taskList(D.tasksOpen), 'مهام جاية (' + ar(D.tasksOpen.length) + ')') +
-      group('', 'اللي خلصت، الأحدث الأول.', taskList(D.tasksDone), 'مهام خلصت (' + ar(D.tasksDone.length) + ')');
+      group('', 'اللي لسه مفتوحة، الأقرب ميعادًا الأول.', taskList(open), 'مهام جاية (' + ar(open.length) + ')') +
+      group('', 'اللي خلصت، الأحدث الأول.', taskList(done), 'مهام خلصت (' + ar(done.length) + ')');
   }
 
 
@@ -267,6 +276,25 @@
       });
     });
   }
+  function looksLikeAppKeys(o) {
+    if (!o || typeof o !== 'object' || Object.prototype.toString.call(o) === '[object Array]') return false;
+    var ks = Object.keys(o);
+    if (!ks.length) return false;
+    var hit = 0;
+    for (var i = 0; i < ks.length; i++) {
+      if (/\.v\d+$/.test(ks[i]) || ks[i].indexOf('mahalli.') === 0) hit++;
+    }
+    return hit > 0 && hit >= Math.ceil(ks.length / 2);
+  }
+  function findBareMap(data) {
+    if (looksLikeAppKeys(data)) return data;
+    var ks = Object.keys(data || {});
+    for (var i = 0; i < ks.length; i++) {
+      var v = data[ks[i]];
+      if (looksLikeAppKeys(v)) return v;
+    }
+    return null;
+  }
   function readBackup(raw) {
     var t = String(raw || '').trim();
     if (!t) return { err: 'الصندوق فاضي — الصق نسخة JSON الأول.' };
@@ -282,14 +310,22 @@
     if (!data || typeof data !== 'object' || Object.prototype.toString.call(data) === '[object Array]') {
       return { err: 'النص اللي لصقته مش كائن JSON فيه بيانات محلّي.' };
     }
-    var ls = data.mahalliLocalStorage || data.ls || null;
-    var idb = data.indexedDB || data.idb || null;
+    var ls = data.mahalliLocalStorage || data.ls || data.localStorage || null;
+    var idb = data.indexedDB || data.idb || data.db || null;
     if (idb && idb['mahalli-store'] && idb['mahalli-store'].kv) idb = idb['mahalli-store'].kv;
-    if (!ls && !idb) return { err: 'الملف مفيهوش بيانات محلّي: لازم يكون فيه mahalliLocalStorage أو indexedDB.' };
-    if (ls && typeof ls !== 'object') return { err: 'قسم mahalliLocalStorage مش مفاتيح وقيم.' };
-    if (idb && typeof idb !== 'object') return { err: 'قسم indexedDB مش مفاتيح وقيم.' };
+    if (!ls && !idb) {
+      var bare = findBareMap(data);
+      if (bare) { ls = bare; }
+    }
+    if (!ls && !idb) {
+      var found = Object.keys(data).slice(0, 8).join(', ');
+      return { err: 'الملف مفيهوش بيانات محلّي. المفاتيح اللي فيه: ' + (found || 'مفيش') + '. ابعتهولي وأنا أظبط الاستيراد عليه.' };
+    }
+    if (ls && typeof ls !== 'object') return { err: 'قسم بيانات التخزين المحلي مش مفاتيح وقيم.' };
+    if (idb && typeof idb !== 'object') return { err: 'قسم قاعدة البيانات مش مفاتيح وقيم.' };
     return { ls: ls || {}, idb: idb || {} };
   }
+
   function importAll(txt) {
     var r = readBackup(txt);
     if (r.err) { setMsg(r.err); return; }
@@ -316,9 +352,49 @@
     setTimeout(reload, 1500);
   }
 
+  /* ---------- كورسات ---------- */
+  var COURSE_TRACKS = [
+    { k: 'data', l: 'تحليل بيانات', note: 'إكسيل ← SQL ← Power BI ← Python' },
+    { k: 'entry', l: 'داتا إنتري', note: 'من الكيبورد والإكسيل لحد شغل الإدخال' },
+    { k: 'italian', l: 'إيطالي', note: 'من A1 لحد B1' }
+  ];
+  var courseTrack = 'data';
+
+  function courseCard(c) {
+    var payClass = c.pay === 'مجاني' ? 'free' : 'paid';
+    return '<article class="course-card">' +
+      '<h3 class="course-name">' + esc(c.name) + '</h3>' +
+      '<p class="course-src">' + esc(c.src) + '</p>' +
+      '<p class="course-badges">' +
+        '<span class="cb">' + esc(c.lvl) + '</span>' +
+        '<span class="cb">' + esc(c.lang) + '</span>' +
+        '<span class="cb ' + payClass + '">' + esc(c.pay) + '</span>' +
+        '<span class="cb">' + esc(c.dur) + '</span>' +
+      '</p>' +
+      '<p class="course-why">' + esc(c.why) + '</p>' +
+      '<a class="course-link" href="' + esc(c.href) + '" data-external data-title="' + esc(c.name) + '" target="_blank" rel="noreferrer">افتح الكورس ↗</a>' +
+      '</article>';
+  }
+  function renderCourses() {
+    var all = D.courses || [];
+    var list = all.filter(function (c) { return c.tr === courseTrack; })
+      .sort(function (a, b) { return a.ord - b.ord; });
+    var t = COURSE_TRACKS.filter(function (x) { return x.k === courseTrack; })[0] || COURSE_TRACKS[0];
+    var chipsHtml = '<div class="chips">' + COURSE_TRACKS.map(function (x) {
+      var n = all.filter(function (c) { return c.tr === x.k; }).length;
+      return '<button class="chip" type="button" data-ctrack="' + x.k + '" aria-pressed="' + (x.k === courseTrack) + '">' + esc(x.l) + '<b>' + ar(n) + '</b></button>';
+    }).join('') + '</div>';
+    view.innerHTML = '<section class="group">' +
+      '<h2 class="group-title">كورسات</h2>' +
+      '<p class="group-note">' + esc(t.note) + ' — اختيار من مصادر معروفة، واللينك بيفتح في تاب لوحده.</p>' +
+      chipsHtml +
+      '<div class="courses">' + list.map(courseCard).join('') + '</div>' +
+      '</section>';
+  }
+
   /* ---------- routing ---------- */
   var ROUTES = {
-    channels: renderChannels, apps: renderApps, archive: renderArchive, upcoming: renderUpcoming,
+    channels: renderChannels, apps: renderApps, archive: renderArchive, upcoming: renderUpcoming, courses: renderCourses,
     tasks: renderTasks,
     local: function () { view.innerHTML = ''; }
   };
@@ -340,6 +416,8 @@
   document.addEventListener('click', function (e) {
     var chip = e.target.closest('.chip');
     if (chip) {
+      var ctrack = chip.getAttribute('data-ctrack');
+      if (ctrack) { courseTrack = ctrack; renderCourses(); return; }
       var afacet = chip.getAttribute('data-afacet');
       if (afacet) {
         archState[afacet] = chip.getAttribute('data-avalue');
@@ -386,10 +464,175 @@
   window.addEventListener('hashchange', route);
   route();
 
+  /* ---------- القفل ---------- */
+  var LOCK_KEY = 'hub.lock.v1';
+  var IDLE_MS = 5 * 60 * 1000;
+  var lockEl = document.getElementById('lock');
+  var lockMode = 'unlock';
+  var lockBuf = '', lockFirst = '';
+  var idleTimer = null, hiddenAt = 0;
+
+  function sha256hex(str) {
+    function rrot(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var bytes = [], i, c;
+    for (i = 0; i < str.length; i++) {
+      c = str.charCodeAt(i);
+      if (c < 128) bytes.push(c);
+      else if (c < 2048) { bytes.push(192 | (c >> 6), 128 | (c & 63)); }
+      else { bytes.push(224 | (c >> 12), 128 | ((c >> 6) & 63), 128 | (c & 63)); }
+    }
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    for (i = 7; i >= 0; i--) bytes.push(Math.floor(bitLen / Math.pow(2, i * 8)) & 0xff);
+    for (var off = 0; off < bytes.length; off += 64) {
+      var w = new Array(64);
+      for (i = 0; i < 16; i++) w[i] = (bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3];
+      for (i = 16; i < 64; i++) {
+        var s0 = rrot(w[i - 15], 7) ^ rrot(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        var s1 = rrot(w[i - 2], 17) ^ rrot(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      var a = H[0], b = H[1], cc = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + K[i] + w[i]) | 0;
+        var S0 = rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22);
+        var mj = (a & b) ^ (a & cc) ^ (b & cc);
+        var t2 = (S0 + mj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = cc; cc = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + cc) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    return H.map(function (x) { return ('00000000' + (x >>> 0).toString(16)).slice(-8); }).join('');
+  }
+  function derive(salt, pin) {
+    var h = salt + ':' + pin;
+    for (var i = 0; i < 2000; i++) h = sha256hex(h);
+    return h;
+  }
+  function readLock() {
+    try { var r = localStorage.getItem(LOCK_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; }
+  }
+  function writeLock(o) {
+    try { localStorage.setItem(LOCK_KEY, JSON.stringify(o)); return true; } catch (e) { return false; }
+  }
+  function newSalt() {
+    var s = '';
+    for (var i = 0; i < 4; i++) s += ('0000000' + Math.floor(Math.random() * 4294967296).toString(16)).slice(-8);
+    return s;
+  }
+  function lockMsg(t) { var m = document.getElementById('lockMsg'); if (m) m.textContent = t || ''; }
+  function lockSub(t) { var s = document.getElementById('lockSub'); if (s) s.textContent = t; }
+  function drawDots() {
+    var d = document.getElementById('lockDots');
+    if (!d) return;
+    for (var i = 0; i < d.children.length; i++) d.children[i].className = i < lockBuf.length ? 'on' : '';
+  }
+  function showLock(mode, sub, msg) {
+    lockMode = mode; lockBuf = ''; lockFirst = '';
+    if (!lockEl) return;
+    lockEl.hidden = false;
+    document.body.classList.add('locked');
+    lockSub(sub); lockMsg(msg || ''); drawDots();
+  }
+  function resetIdle() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(lockNow, IDLE_MS);
+  }
+  function hideLock() {
+    if (lockEl) lockEl.hidden = true;
+    document.body.classList.remove('locked');
+    lockBuf = ''; lockFirst = ''; drawDots(); lockMsg('');
+    lockSub('اكتب الرقم السري عشان تفتح');
+    resetIdle();
+  }
+  function lockNow() {
+    var L = readLock();
+    if (!L) { showLock('setup', 'حدد رقم سري من ٤ أرقام', ''); return; }
+    showLock('unlock', 'اكتب الرقم السري عشان تفتح', '');
+  }
+  function submitPin(pin) {
+    if (lockMode === 'setup') {
+      if (!lockFirst) {
+        lockFirst = pin; lockBuf = ''; drawDots();
+        lockSub('أكد الرقم مرة تانية'); lockMsg('');
+        return;
+      }
+      if (lockFirst !== pin) {
+        lockFirst = ''; lockBuf = ''; drawDots();
+        lockSub('حدد رقم سري من ٤ أرقام');
+        lockMsg('الرقمين مش زي بعض. جرب تاني.');
+        return;
+      }
+      var s = newSalt();
+      if (!writeLock({ v: 1, salt: s, hash: derive(s, pin), at: new Date().toISOString() })) {
+        lockBuf = ''; drawDots();
+        lockMsg('مش قادر أحفظ الرقم على الجهاز ده.');
+        return;
+      }
+      hideLock();
+      return;
+    }
+    var L = readLock();
+    if (!L) { showLock('setup', 'حدد رقم سري من ٤ أرقام', 'مفيش قفل محفوظ — حدد رقم جديد.'); return; }
+    if (derive(L.salt, pin) === L.hash) { hideLock(); return; }
+    lockBuf = ''; drawDots();
+    lockMsg('الرقم غلط. جرب تاني.');
+  }
+  function pressDigit(k) {
+    if (k === 'del') { lockBuf = lockBuf.slice(0, -1); drawDots(); return; }
+    if (lockBuf.length >= 4) return;
+    lockBuf += k; drawDots();
+    if (lockBuf.length < 4) return;
+    var pin = lockBuf;
+    setTimeout(function () { submitPin(pin); }, 120);
+  }
+  function initLock() {
+    if (!lockEl) return;
+    var pad = document.getElementById('lockPad');
+    if (pad) pad.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-k]');
+      if (b) pressDigit(b.getAttribute('data-k'));
+    });
+    var fg = document.getElementById('lockForgot');
+    if (fg) fg.addEventListener('click', function () {
+      try { localStorage.removeItem(LOCK_KEY); } catch (e) {}
+      showLock('setup', 'حدد رقم سري جديد من ٤ أرقام', 'اتشال القفل. بياناتك زي ما هي.');
+    });
+    document.addEventListener('keydown', function (e) {
+      if (lockEl.hidden) return;
+      if (e.key && e.key.length === 1 && e.key >= '0' && e.key <= '9') pressDigit(e.key);
+      else if (e.key === 'Backspace') pressDigit('del');
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > IDLE_MS && lockEl.hidden) lockNow();
+      hiddenAt = 0;
+      if (lockEl.hidden) resetIdle();
+    });
+    ['pointerdown', 'keydown'].forEach(function (ev) {
+      document.addEventListener(ev, function () { if (lockEl.hidden) resetIdle(); }, { passive: true });
+    });
+    lockNow();
+  }
+
   /* ---------- PWA ---------- */
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
   }
+  initLock();
   var installBtn = document.getElementById('install');
   var deferred = null;
   window.addEventListener('beforeinstallprompt', function (e) {
