@@ -1,5 +1,5 @@
-const CACHE = 'hub-shell-v2';
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './manifest.webmanifest', '/egx/assets/icon.svg'];
+const CACHE = 'hub-shell-v3';
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
