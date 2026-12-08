@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>كل شغلنا في مكان واحد</title>
 <meta name="description" content="قنواتك وتطبيقاتك ومهامك ومحتواك الجاي في مكان واحد.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f4efec">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="/mahalli/hub/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/mahalli/hub/icon.svg">
@@ -30,34 +30,101 @@
     <button type="button" class="lock-forgot" id="lockForgot">نسيت الرقم؟</button>
   </div>
 </div>
+
 <div class="app">
   <header class="head">
     <h1>كل شغلنا في مكان واحد</h1>
     <p class="head-fact">آخر تحديث: ٨ ديسمبر ٢٠٢٦</p>
-    <p class="head-fact" id="stats"></p>
+    <div class="head-stats" id="stats"></div>
     <p class="head-intro">قنواتك وتطبيقاتك ومهامك ومحتواك الجاي في مكان واحد. اضغط على أي عنصر يفتح عندك.</p>
     <button id="install" class="install" type="button" hidden>ثبّت التطبيق على الشاشة</button>
   </header>
 
   <main id="view" class="view" aria-live="polite"></main>
-<div id="localPane" hidden>
-  <div id="localBar">
-    <span id="localMsg">بيانات محلّي على الجهاز ده</span>
-    <button type="button" class="lbtn" id="localExport">تصدير</button>
-    <button type="button" class="lbtn" id="localImport">استيراد</button>
-    <button type="button" class="lbtn" id="localFileBtn">اختار ملف</button>
-    <button type="button" class="lbtn" id="localDownload">نزّل ملف النسخة</button>
-  </div>
-  <input type="file" id="localFile" accept=".json,.txt,.js,application/json,text/plain" hidden>
-  <textarea id="localIO" class="local-io" hidden spellcheck="false" placeholder="الصق نسخة JSON هنا ثم اضغط «طبّق الاستيراد»، أو دوس «اختار ملف» واختار ملف النسخة"></textarea>
-  <button type="button" class="lbtn wide" id="localApply" hidden>طبّق الاستيراد</button>
-  <button type="button" class="lbtn wide" id="localCopy" hidden>انسخ النسخة</button>
-</div>
 
+  <div id="localPane" hidden>
+    <div id="dash" class="dash"></div>
+    <div id="localFail" class="local-fail" hidden>
+      <p id="localFailMsg">محلّي ما فتحش. ممكن يكون حصلت مشكلة وهو بيحمّل.</p>
+      <button type="button" class="btn btn-soft btn-block" id="localRetry">افتح محلّي من جديد</button>
+    </div>
+  </div>
+
+  <div id="settingsPane" hidden>
+    <section class="set-sec">
+      <h2>المظهر</h2>
+      <p class="hint">الوضع الليلي بيتطبق على الهَب ومحلّي مع بعض.</p>
+      <div class="seg" id="themeSeg">
+        <button type="button" data-theme-choice="light">فاتح</button>
+        <button type="button" data-theme-choice="dark">غامق</button>
+        <button type="button" data-theme-choice="system">حسب النظام</button>
+      </div>
+    </section>
+
+    <section class="set-sec">
+      <h2>الرقم السري</h2>
+      <p class="hint">الرقم اللي بيفتح الصفحة والتطبيق.</p>
+      <button type="button" class="btn btn-ghost btn-block" id="pinChange">غيّر الرقم السري</button>
+      <p class="set-foot" id="pinNote"></p>
+    </section>
+
+    <section class="set-sec">
+      <h2>النسخ الاحتياطي</h2>
+      <p class="hint">بيانات محلّي كلها بتتخزن على جهازك. خد نسخة منها واحفظها بره.</p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-soft" id="localDownload">نزّل ملف النسخة</button>
+        <button type="button" class="btn btn-ghost" id="localFileBtn">اختار ملف</button>
+        <button type="button" class="btn btn-ghost" id="localImport">الصق نسخة</button>
+        <button type="button" class="btn btn-ghost" id="localExport">اعرض النسخة</button>
+      </div>
+      <input type="file" id="localFile" accept=".json,.txt,.js,application/json,text/plain" hidden>
+      <textarea id="localIO" class="local-io" hidden spellcheck="false" placeholder="الصق نسخة JSON هنا ثم اضغط «طبّق الاستيراد»، أو دوس «اختار ملف» واختار ملف النسخة"></textarea>
+      <div class="btn-row">
+        <button type="button" class="btn btn-block" id="localApply" hidden>طبّق الاستيراد</button>
+        <button type="button" class="btn btn-ghost btn-block" id="localCopy" hidden>انسخ النسخة</button>
+      </div>
+      <p class="msg" id="localMsg">جاهز.</p>
+    </section>
+
+    <section class="set-sec" id="diag" hidden>
+      <h2>تشخيص</h2>
+      <p class="hint">اللي بيشتغل على الجهاز ده.</p>
+      <div id="diagBox" class="diag-box" dir="ltr"></div>
+      <div class="btn-row" style="margin-top:8px">
+        <button type="button" class="btn btn-ghost" id="diagCopy">انسخ الأخطاء</button>
+      </div>
+    </section>
+
+    <section class="set-sec">
+      <h2>عن التطبيق</h2>
+      <p class="hint">كل شغلنا في مكان واحد — نسخة <span id="verLabel">٢٫٠</span>.</p>
+    </section>
+  </div>
 
   <footer class="foot">
     <p>كل اللينكات هنا اتفتحت واتأكدت النهاردة ٨ ديسمبر ٢٠٢٦.</p>
+    <p class="foot-ver" id="footVer">الإصدار ٢٫٠</p>
   </footer>
+</div>
+
+<div class="sheet" id="appSheet" hidden>
+  <div class="sheet-bar">
+    <button type="button" class="icon-btn" id="sheetClose">رجوع</button>
+    <span class="grow" id="sheetMsg">محلّي</span>
+    <button type="button" class="icon-btn" id="sheetReload">تحديث</button>
+  </div>
+  <div id="sheetBody" style="flex:1; display:flex"></div>
+</div>
+
+<div class="modal" id="editModal" hidden>
+  <div class="modal-box">
+    <p class="modal-title" id="editTitle">تعديل</p>
+    <div id="editFields"></div>
+    <div class="btn-row" style="margin-top:12px">
+      <button type="button" class="btn" id="editSave">حفظ</button>
+      <button type="button" class="btn btn-ghost" id="editCancel">إلغاء</button>
+    </div>
+  </div>
 </div>
 
 <nav class="bottomnav" aria-label="أقسام التطبيق">
@@ -70,7 +137,7 @@
     <span>التطبيقات</span>
   </a>
   <a class="tab" href="#/archive" data-tab="archive">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16M6.5 7.5V19a1.5 1.5 0 001.5 1.5h8a1.5 1.5 0 001.5-1.5V7.5M9.5 7.5V5.5A1.5 1.5 0 0111 4h2a1.5 1.5 0 011.5 1.5v2M10 11.5v5M14 11.5v5"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16M6.5 7.5V19a1.5 1.5 0 001.5 1.5h8a1.5 1.5 0 001.5-1.5V7.5M9.5 7.5V5.5A1.5 1.5 0 0111 4h2a1.5 1.5 0 011.5 1.5v2"/></svg>
     <span>الأرشيف</span>
   </a>
   <a class="tab" href="#/upcoming" data-tab="upcoming">
@@ -88,6 +155,10 @@
   <a class="tab" href="#/local" data-tab="local">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 014 19z"/></svg>
     <span>محلّي</span>
+  </a>
+  <a class="tab" href="#/settings" data-tab="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2M12 18.5v2M4.9 7.5l1.7 1M17.4 15.5l1.7 1M4.9 16.5l1.7-1M17.4 8.5l1.7-1"/></svg>
+    <span>الإعدادات</span>
   </a>
 </nav>
 
