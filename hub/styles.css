@@ -139,7 +139,7 @@ body {
   inset-inline: 0;
   bottom: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: rgba(255, 255, 255, 0.97);
   border-top: 1px solid var(--hairline);
   padding-bottom: env(safe-area-inset-bottom);
@@ -173,3 +173,8 @@ body {
     box-shadow: 0 -6px 24px rgba(37, 31, 33, 0.06);
   }
 }
+
+.arch-card { text-decoration: none; color: inherit; }
+.arch-card:hover, .arch-card:focus-visible { border-color: var(--teal); }
+.arch-card:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.bottomnav .tab span { font-size: 10px; }
