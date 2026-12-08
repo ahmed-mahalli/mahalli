@@ -175,13 +175,107 @@
         : '');
   }
 
+
+  /* ---------- محلّي ---------- */
+  var localPane = document.getElementById('localPane');
+  var localFrame = null;
+  function ensureLocalFrame() {
+    if (localFrame || !localPane) return;
+    localFrame = document.createElement('iframe');
+    localFrame.id = 'localFrame';
+    localFrame.title = 'محلّي';
+    localFrame.src = './local/index.html';
+    localPane.appendChild(localFrame);
+  }
+  function openIdb() {
+    return new Promise(function (res, rej) {
+      var q;
+      try { q = indexedDB.open('mahalli-store', 1); } catch (e) { rej(e); return; }
+      q.onupgradeneeded = function () { try { if (!q.result.objectStoreNames.contains('kv')) q.result.createObjectStore('kv'); } catch (e) {} };
+      q.onerror = function () { rej(q.error); };
+      q.onsuccess = function () { res(q.result); };
+    });
+  }
+  function dumpIdb() {
+    return openIdb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var out = {};
+        if (!db.objectStoreNames || db.objectStoreNames.length === 0 || !db.objectStoreNames.contains('kv')) { res(out); return; }
+        var st = db.transaction('kv', 'readonly').objectStore('kv');
+        var ks = st.getAllKeys(), vs = st.getAll();
+        st.transaction.oncomplete = function () {
+          var keys = ks.result || [], vals = vs.result || [];
+          for (var i = 0; i < keys.length; i++) out[keys[i]] = vals[i];
+          res(out);
+        };
+        st.transaction.onerror = function () { rej(st.transaction.error); };
+      });
+    });
+  }
+  function dumpLs() {
+    var out = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('mahalli') === 0) out[k] = localStorage.getItem(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function setMsg(t) { var m = document.getElementById('localMsg'); if (m) m.textContent = t; }
+  function exportAll() {
+    var payload = { app: 'mahalli', kind: 'backup', version: 1, at: new Date().toISOString(), ls: dumpLs(), idb: {} };
+    return dumpIdb().catch(function () { return {}; }).then(function (idb) {
+      payload.idb = idb;
+      var txt = JSON.stringify(payload);
+      var ta = document.getElementById('localIO');
+      if (ta) { ta.hidden = false; ta.value = txt; ta.focus(); ta.select(); }
+      var ap = document.getElementById('localApply');
+      if (ap) ap.hidden = true;
+      setMsg('جاهزة — ' + ar(Math.max(1, Math.round(txt.length / 1024))) + ' كيلوبايت. انسخ النص كله واحفظه عندك.');
+      return txt;
+    });
+  }
+  function putIdb(obj) {
+    return openIdb().then(function (db) {
+      return new Promise(function (res, rej) {
+        if (!db.objectStoreNames || !db.objectStoreNames.contains('kv')) { res(0); return; }
+        var tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), n = 0;
+        Object.keys(obj || {}).forEach(function (k) { st.put(obj[k], k); n++; });
+        tx.oncomplete = function () { res(n); };
+        tx.onerror = function () { rej(tx.error); };
+      });
+    });
+  }
+  function importAll(txt) {
+    var data;
+    try { data = JSON.parse(txt); } catch (e) { setMsg('النص مش JSON صالح.'); return; }
+    if (!data || (!data.ls && !data.idb)) { setMsg('الملف مفيهوش بيانات محلّي.'); return; }
+    var lsN = 0;
+    try {
+      Object.keys(data.ls || {}).forEach(function (k) { localStorage.setItem(k, data.ls[k]); lsN++; });
+    } catch (e) {}
+    putIdb(data.idb).catch(function () { return 0; }).then(function (idbN) {
+      setMsg('اتحمّل: ' + ar(lsN) + ' مفتاح + ' + ar(idbN) + ' سجل. بعيد تحميل التطبيق.');
+      setTimeout(function () {
+        if (localFrame) localFrame.src = './local/index.html?r=' + Date.now();
+      }, 700);
+    });
+  }
+
   /* ---------- routing ---------- */
-  var ROUTES = { channels: renderChannels, apps: renderApps, archive: renderArchive, upcoming: renderUpcoming, tasks: renderTasks };
+  var ROUTES = {
+    channels: renderChannels, apps: renderApps, archive: renderArchive, upcoming: renderUpcoming,
+    tasks: renderTasks,
+    local: function () { view.innerHTML = ''; }
+  };
   function route() {
     var name = (location.hash.replace('#/', '') || 'channels').split('?')[0];
     if (!ROUTES[name]) name = 'channels';
     state.tab = name;
     ROUTES[name]();
+    if (name === 'local') { ensureLocalFrame(); if (localPane) localPane.hidden = false; }
+    else if (localPane) localPane.hidden = true;
     var tabs = document.querySelectorAll('.tab');
     for (var i = 0; i < tabs.length; i++) {
       if (tabs[i].getAttribute('data-tab') === name) tabs[i].setAttribute('aria-current', 'page');
@@ -204,6 +298,23 @@
       if (facet === 'ch') state.ch = val; else if (facet === 'st') state.st = val; else state.ty = val;
       renderUpcoming();
       return;
+    }
+    var lb = e.target.closest('#localExport, #localImport, #localApply');
+    if (lb) {
+      var id = lb.id;
+      if (id === 'localExport') { exportAll(); return; }
+      if (id === 'localImport') {
+        var ta = document.getElementById('localIO'), ap = document.getElementById('localApply');
+        if (ta) { ta.hidden = false; ta.value = ''; ta.focus(); }
+        if (ap) ap.hidden = false;
+        setMsg('الصق نسخة JSON في الصندوق تحت وبعدين اضغط «طبّق الاستيراد».');
+        return;
+      }
+      if (id === 'localApply') {
+        var t2 = document.getElementById('localIO');
+        if (t2) importAll(t2.value);
+        return;
+      }
     }
     var a = e.target.closest('a[data-external]');
     if (a && window.Android && window.Android.openExternal) {
