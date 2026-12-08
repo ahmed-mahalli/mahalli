@@ -241,6 +241,54 @@
     if (ta) { ta.hidden = false; ta.value = txt; }
     var ap = document.getElementById('localApply');
     if (ap) ap.hidden = !apply;
+    var cp = document.getElementById('localCopy');
+    if (cp) cp.hidden = !txt;
+  }
+  function backupPayload() {
+    var payload = {
+      app: 'mahalli', kind: 'backup', version: 2, at: new Date().toISOString(),
+      mahalliLocalStorage: {}, indexedDB: { 'mahalli-store': { kv: {} } }
+    };
+    return dumpIdb().catch(function () { return {}; }).then(function (idb) {
+      payload.mahalliLocalStorage = dumpLs();
+      payload.indexedDB['mahalli-store'].kv = idb;
+      return payload;
+    });
+  }
+  function backupName() {
+    var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return 'hub-backup-' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + '.json';
+  }
+  function downloadBackup() {
+    setMsg('بجهّز ملف النسخة…');
+    return backupPayload().then(function (payload) {
+      var txt = JSON.stringify(payload, null, 2);
+      var name = backupName();
+      var keys = Object.keys(payload.mahalliLocalStorage).length;
+      if (window.Android && window.Android.saveBackup) {
+        var res = '';
+        try { res = String(window.Android.saveBackup(name, txt) || ''); } catch (e) { res = 'err:' + e.message; }
+        if (res.indexOf('ok') === 0) {
+          setMsg('الملف اتحفظ على التليفون: ' + name + ' (' + ar(keys) + ' مفتاح). هتلاقيه في مجلد التنزيلات.');
+          return name;
+        }
+        setMsg('التطبيق حاول يحفظ الملف وما قدرش (' + res + '). بنزّل بالطريقة العادية…');
+      }
+      try {
+        var blob = new Blob([txt], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = name; a.rel = 'noopener';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { try { URL.revokeObjectURL(url); a.parentNode.removeChild(a); } catch (e) {} }, 2000);
+        setMsg('الملف اتنزّل: ' + name + ' (' + ar(keys) + ' مفتاح).');
+        return name;
+      } catch (e) {
+        showBox(txt, false);
+        setMsg('التنزيل مش شغال هنا — النسخة بقت في الصندوق تحت، دوس «انسخ النسخة».');
+        return null;
+      }
+    }).catch(function (e) { setMsg('حصل خطأ وأنا بجهّز النسخة: ' + e.message); });
   }
   function exportAll() {
     var payload = {
@@ -276,31 +324,58 @@
       });
     });
   }
+  var STORE_KEY_RE = /(\.v\d+$|^mahalli\.|^(expenses|products|sales|purchases|startup|madiniyat|masarifi))/;
   function looksLikeAppKeys(o) {
     if (!o || typeof o !== 'object' || Object.prototype.toString.call(o) === '[object Array]') return false;
     var ks = Object.keys(o);
     if (!ks.length) return false;
-    var hit = 0;
     for (var i = 0; i < ks.length; i++) {
-      if (/\.v\d+$/.test(ks[i]) || ks[i].indexOf('mahalli.') === 0) hit++;
+      if (STORE_KEY_RE.test(ks[i])) return true;
     }
-    return hit > 0 && hit >= Math.ceil(ks.length / 2);
+    return false;
   }
   function findBareMap(data) {
     if (looksLikeAppKeys(data)) return data;
     var ks = Object.keys(data || {});
     for (var i = 0; i < ks.length; i++) {
       var v = data[ks[i]];
-      if (looksLikeAppKeys(v)) return v;
+      if (v && typeof v === 'object' && Object.prototype.toString.call(v) !== '[object Array]' && looksLikeAppKeys(v)) return v;
+    }
+    return null;
+  }
+  /* بيطلّع أول كائن JSON كامل من نص فيه كلام زيادة حواليه (زي window.X = {…};) */
+  function extractJson(t) {
+    var s = String(t || '').replace(/^\uFEFF/, '');
+    var first = s.search(/[\{\[]/);
+    if (first < 0) return null;
+    var open = s.charAt(first), close = open === '{' ? '}' : ']';
+    var depth = 0, inStr = false, esc = false;
+    for (var i = first; i < s.length; i++) {
+      var c = s.charAt(i);
+      if (inStr) {
+        if (esc) { esc = false; }
+        else if (c === '\\') { esc = true; }
+        else if (c === '"') { inStr = false; }
+        continue;
+      }
+      if (c === '"') { inStr = true; continue; }
+      if (c === open) { depth++; }
+      else if (c === close) { depth--; if (depth === 0) return s.slice(first, i + 1); }
     }
     return null;
   }
   function readBackup(raw) {
-    var t = String(raw || '').trim();
-    if (!t) return { err: 'الصندوق فاضي — الصق نسخة JSON الأول.' };
-    var data;
-    try { data = JSON.parse(t); } catch (e) {
-      return { err: 'النص مش JSON صالح (' + e.message + '). اتأكد إنك نسخت النص كله من غير ما تقطع منه حاجة.' };
+    var t = String(raw || '').replace(/^\uFEFF/, '').trim();
+    if (!t) return { err: 'الصندوق فاضي. الصق نسخة JSON، أو دوس «اختار ملف» واختار ملف النسخة.' };
+    var data = null, parseErr = null;
+    try { data = JSON.parse(t); } catch (e) { parseErr = e; }
+    if (data === null && parseErr) {
+      var cut = extractJson(t);
+      if (cut) { try { data = JSON.parse(cut); } catch (e2) { parseErr = e2; } }
+    }
+    if (data === null && parseErr) {
+      var head = t.slice(0, 40).replace(/\s+/g, ' ');
+      return { err: 'النص اللي لصقته مش JSON صالح — ' + parseErr.message + '. طوله ' + ar(t.length) + ' حرف، وبادئ بـ«' + head + '». غالبًا اتقطع وهو بيتنسخ. الأضمن: دوس «اختار ملف» واختار ملف النسخة نفسه، ولو الملف مش عندك ابعتهولي وأنا أظبط الاستيراد عليه.' };
     }
     var guard = 0;
     while (typeof data === 'string' && guard < 3) {
@@ -308,24 +383,55 @@
       guard++;
     }
     if (!data || typeof data !== 'object' || Object.prototype.toString.call(data) === '[object Array]') {
-      return { err: 'النص اللي لصقته مش كائن JSON فيه بيانات محلّي.' };
+      return { err: 'النص JSON سليم، بس اللي جواه (' + (typeof data) + ') مش بيانات محلّي. جرّب «اختار ملف» واختار ملف النسخة نفسه.' };
     }
-    var ls = data.mahalliLocalStorage || data.ls || data.localStorage || null;
-    var idb = data.indexedDB || data.idb || data.db || null;
+    var ls = data.mahalliLocalStorage || data.ls || data.localStorage || data.local || null;
+    var idb = data.indexedDB || data.idb || data.db || data.indexed || null;
     if (idb && idb['mahalli-store'] && idb['mahalli-store'].kv) idb = idb['mahalli-store'].kv;
+    if (idb && idb.kv && typeof idb.kv === 'object') idb = idb.kv;
     if (!ls && !idb) {
       var bare = findBareMap(data);
       if (bare) { ls = bare; }
     }
     if (!ls && !idb) {
       var found = Object.keys(data).slice(0, 8).join(', ');
-      return { err: 'الملف مفيهوش بيانات محلّي. المفاتيح اللي فيه: ' + (found || 'مفيش') + '. ابعتهولي وأنا أظبط الاستيراد عليه.' };
+      return { err: 'الملف مفيهوش بيانات محلّي. أول ٨ مفاتيح فيه: ' + (found || 'مفيش') + '. ابعتهولي (أو ابعته من «اختار ملف») وأنا أظبط الاستيراد عليه.' };
     }
     if (ls && typeof ls !== 'object') return { err: 'قسم بيانات التخزين المحلي مش مفاتيح وقيم.' };
     if (idb && typeof idb !== 'object') return { err: 'قسم قاعدة البيانات مش مفاتيح وقيم.' };
     return { ls: ls || {}, idb: idb || {} };
   }
 
+  function copyBox() {
+    var ta = document.getElementById('localIO');
+    if (!ta) return;
+    var txt = ta.value || '';
+    function done() { setMsg('النسخة اتنسخت. الصقها في تاب الاستيراد وقت ما تحتاجها.'); }
+    function fallback() {
+      try {
+        ta.hidden = false; ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length);
+        var ok = document.execCommand('copy');
+        setMsg(ok ? 'النسخة اتنسخت.' : 'النسخ التلقائي مش شغال هنا — دوس في الصندوق واختار الكل وانسخ.');
+      } catch (e) { setMsg('النسخ التلقائي مش شغال هنا — دوس في الصندوق واختار الكل وانسخ.'); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done).catch(fallback);
+    } else { fallback(); }
+  }
+  function bindFilePick() {
+    var fi = document.getElementById('localFile');
+    if (!fi || fi.__bound) return;
+    fi.__bound = true;
+    fi.addEventListener('change', function () {
+      var f = fi.files && fi.files[0];
+      if (!f) return;
+      setMsg('بقرا الملف: ' + f.name + ' (' + ar(Math.max(1, Math.round(f.size / 1024))) + ' كيلوبايت)…');
+      var rd = new FileReader();
+      rd.onload = function () { importAll(String(rd.result || '')); };
+      rd.onerror = function () { setMsg('مقدرتش أقرا الملف ده. جرّب تختار ملف JSON تاني.'); };
+      try { rd.readAsText(f, 'utf-8'); } catch (e) { setMsg('مقدرتش أقرا الملف: ' + e.message); }
+    });
+  }
   function importAll(txt) {
     var r = readBackup(txt);
     if (r.err) { setMsg(r.err); return; }
@@ -343,6 +449,11 @@
       if (reloaded) return;
       reloaded = true;
       if (localFrame) localFrame.src = './local/index.html?r=' + Date.now();
+    }
+    var probe = Object.keys(r.ls)[0];
+    if (probe && localStorage.getItem(probe) === null) {
+      setMsg('حاولت أكتب على التخزين المحلي ومفيش حاجة اتخزنت — التطبيق شكله مش مسموح له يكتب هنا.');
+      return;
     }
     setMsg('تم استيراد ' + ar(lsN) + ' مفتاح' + (idbN ? ' + ' + ar(idbN) + ' سجل' : '') + '. بعيد تحميل التطبيق…');
     putIdb(r.idb).then(reload).catch(function () {
@@ -430,17 +541,24 @@
       renderUpcoming();
       return;
     }
-    var lb = e.target.closest('#localExport, #localImport, #localApply');
+    var lb = e.target.closest('#localExport, #localImport, #localApply, #localFileBtn, #localCopy, #localDownload');
     if (lb) {
       var id = lb.id;
       if (id === 'localExport') { exportAll(); return; }
+      if (id === 'localDownload') { downloadBackup(); return; }
       if (id === 'localImport') {
         var ta = document.getElementById('localIO'), ap = document.getElementById('localApply');
         if (ta) { ta.hidden = false; ta.value = ''; ta.focus(); }
         if (ap) ap.hidden = false;
-        setMsg('الصق نسخة JSON في الصندوق تحت وبعدين اضغط «طبّق الاستيراد».');
+        setMsg('الصق نسخة JSON في الصندوق تحت وبعدين اضغط «طبّق الاستيراد» — أو دوس «اختار ملف» واختار ملف النسخة.');
         return;
       }
+      if (id === 'localFileBtn') {
+        var fi = document.getElementById('localFile');
+        if (fi) { try { fi.value = ''; } catch (e) {} fi.click(); }
+        return;
+      }
+      if (id === 'localCopy') { copyBox(); return; }
       if (id === 'localApply') {
         var t2 = document.getElementById('localIO');
         if (t2) importAll(t2.value);
@@ -463,6 +581,7 @@
 
   window.addEventListener('hashchange', route);
   route();
+  bindFilePick();
 
   /* ---------- القفل ---------- */
   var LOCK_KEY = 'hub.lock.v1';
