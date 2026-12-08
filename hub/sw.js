@@ -1,4 +1,4 @@
-const CACHE = 'hub-shell-v3';
+const CACHE = 'hub-shell-v4';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
