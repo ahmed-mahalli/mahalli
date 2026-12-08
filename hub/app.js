@@ -113,8 +113,70 @@
       group('', 'اللي خلصت، الأحدث الأول.', taskList(D.tasksDone), 'مهام خلصت (' + ar(D.tasksDone.length) + ')');
   }
 
+
+  /* ---------- الأرشيف ---------- */
+  var ARCH_CH = { mosques: 'مساجد الله', reels: 'معلومة × دقيقة', tiktok_reels: 'تيك توك معلومة × دقيقة' };
+  var archState = { ch: 'all', ty: 'all', st: 'all' };
+  var ARCH_STATUS = ['منشور', 'مجدول'];
+
+  function archBase(except) {
+    return (D.archive || []).filter(function (it) {
+      if (it.section === 'old') return false;
+      if (except !== 'ch' && archState.ch !== 'all' && it.ch !== archState.ch) return false;
+      if (except !== 'ty' && archState.ty !== 'all' && it.type !== archState.ty) return false;
+      if (except !== 'st' && archState.st !== 'all' && it.status !== archState.st) return false;
+      return true;
+    });
+  }
+  function archChips(facet, label, options) {
+    var base = archBase(facet);
+    var field = facet === 'ty' ? 'type' : facet === 'st' ? 'status' : 'ch';
+    var cur = archState[facet];
+    var html = options.map(function (o) {
+      var n = o.k === 'all' ? base.length : base.filter(function (it) { return it[field] === o.k; }).length;
+      return '<button class="chip" type="button" data-afacet="' + facet + '" data-avalue="' + esc(o.k) + '" aria-pressed="' + (cur === o.k) + '">' + esc(o.l) + '<b>' + ar(n) + '</b></button>';
+    }).join('');
+    return '<div><p class="filter-label">' + esc(label) + '</p><div class="chips">' + html + '</div></div>';
+  }
+  function archCard(it) {
+    var meta = [ARCH_CH[it.ch] || '', it.type].filter(Boolean).join(' · ');
+    return '<a class="card arch-card" href="' + esc(it.href) + '" data-external data-title="' + esc(it.title) + '" target="_blank" rel="noreferrer">' +
+      '<div class="card-top"><h3 class="card-title">' + esc(it.title) + '</h3>' +
+      '<span class="card-date">' + (it.date ? fmtDate(it.date) : 'تاريخ غير معروف') + '</span></div>' +
+      '<p class="card-meta">' + esc(meta) + '</p>' +
+      '<span class="badge" data-status="' + esc(it.status) + '">' + esc(it.status) + '</span>' +
+      (it.note ? '<p class="card-meta">' + esc(it.note) + '</p>' : '') +
+      '</a>';
+  }
+  function renderArchive() {
+    var A = D.archive || [];
+    var rows = archBase('');
+    var old = A.filter(function (it) { return it.section === 'old'; });
+    var chOptions = [{ k: 'all', l: 'الكل' }].concat(Object.keys(ARCH_CH).filter(function (k) {
+      return A.some(function (it) { return it.ch === k && it.section !== 'old'; });
+    }).map(function (k) { return { k: k, l: ARCH_CH[k] }; }));
+    var typeOptions = [{ k: 'all', l: 'الكل' }].concat(['حلقة', 'شورت', 'ريل'].filter(function (t) {
+      return A.some(function (it) { return it.type === t && it.section !== 'old'; });
+    }).map(function (t) { return { k: t, l: t }; }));
+    var stOptions = [{ k: 'all', l: 'الكل' }].concat(ARCH_STATUS.map(function (s) { return { k: s, l: s }; }));
+
+    view.innerHTML =
+      '<div class="filters">' +
+      archChips('ch', 'القناة', chOptions) +
+      archChips('ty', 'النوع', typeOptions) +
+      archChips('st', 'الحالة', stOptions) +
+      '</div>' +
+      '<p class="group-note">' + ar(rows.length) + ' عنصر · الأحدث أولًا</p>' +
+      (rows.length ? '<div class="cards">' + rows.map(archCard).join('') + '</div>' : '<p class="empty">مفيش حاجة بالفلتر ده.</p>') +
+      (old.length && archState.ch === 'all' && archState.ty === 'all' && archState.st === 'all'
+        ? '<section class="group"><h2 class="group-title">قديم (' + ar(old.length) + ')</h2>' +
+          '<p class="group-note">حلقات قديمة من ٢٠٢٠، مش من شغلنا الحالي.</p>' +
+          '<div class="cards">' + old.map(archCard).join('') + '</div></section>'
+        : '');
+  }
+
   /* ---------- routing ---------- */
-  var ROUTES = { channels: renderChannels, apps: renderApps, upcoming: renderUpcoming, tasks: renderTasks };
+  var ROUTES = { channels: renderChannels, apps: renderApps, archive: renderArchive, upcoming: renderUpcoming, tasks: renderTasks };
   function route() {
     var name = (location.hash.replace('#/', '') || 'channels').split('?')[0];
     if (!ROUTES[name]) name = 'channels';
@@ -131,6 +193,12 @@
   document.addEventListener('click', function (e) {
     var chip = e.target.closest('.chip');
     if (chip) {
+      var afacet = chip.getAttribute('data-afacet');
+      if (afacet) {
+        archState[afacet] = chip.getAttribute('data-avalue');
+        renderArchive();
+        return;
+      }
       var facet = chip.getAttribute('data-facet');
       var val = chip.getAttribute('data-value');
       if (facet === 'ch') state.ch = val; else if (facet === 'st') state.st = val; else state.ty = val;
@@ -143,6 +211,13 @@
       window.Android.openExternal(a.getAttribute('href'), a.getAttribute('data-title') || '');
     }
   });
+
+  var statsEl = document.getElementById('stats');
+  if (statsEl && D.archive) {
+    var curCount = D.archive.filter(function (it) { return it.section !== 'old'; }).length;
+    var oldCount = D.archive.length - curCount;
+    statsEl.textContent = 'الأرشيف: ' + ar(curCount) + ' منشور ومجدول · ' + ar(oldCount) + ' قديم';
+  }
 
   window.addEventListener('hashchange', route);
   route();
