@@ -139,7 +139,7 @@ body {
   inset-inline: 0;
   bottom: 0;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   background: rgba(255, 255, 255, 0.97);
   border-top: 1px solid var(--hairline);
   padding-bottom: env(safe-area-inset-bottom);
@@ -180,7 +180,7 @@ body {
 .bottomnav .tab span { font-size: 10px; }
 
 /* محلّي */
-.bottomnav .tab span { font-size: 9.5px; }
+.bottomnav .tab span { font-size: 8.5px; white-space: nowrap; }
 #localPane { position: fixed; left: 0; right: 0; top: 0; bottom: 56px; z-index: 30; display: flex; flex-direction: column; background: #fff; }
 #localPane[hidden] { display: none; }
 #localBar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f4f8f7; border-bottom: 1px solid #e3eae8; font-size: 12px; color: #44504d; }
@@ -189,3 +189,33 @@ body {
 .lbtn.wide { border-radius: 0; border-width: 1px 0; padding: 10px; }
 #localFrame { flex: 1; width: 100%; border: 0; display: block; background: #fff; }
 .local-io { width: 100%; min-height: 190px; max-height: 45vh; font: 12px/1.4 ui-monospace, monospace; direction: ltr; padding: 8px; border: 0; border-bottom: 1px solid #e3eae8; }
+
+/* القفل */
+#lock { position: fixed; inset: 0; z-index: 60; background: #fbfaf7; display: flex; align-items: center; justify-content: center; padding: 24px 16px; overflow: auto; }
+#lock[hidden] { display: none; }
+.lock-box { width: 100%; max-width: 340px; text-align: center; }
+.lock-icon { font-size: 36px; line-height: 1; }
+.lock-title { font-size: 20px; margin: 10px 0 4px; }
+.lock-sub { color: #5b6b67; font-size: 14px; margin: 0 0 12px; }
+.lock-dots { display: flex; gap: 14px; justify-content: center; margin: 12px 0 4px; }
+.lock-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #0f5f57; display: block; box-sizing: border-box; }
+.lock-dots i.on { background: #0f5f57; }
+.lock-msg { min-height: 20px; color: #b3261e; font-size: 13px; margin: 6px 0 10px; }
+.lock-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.lock-pad button { font: inherit; font-size: 22px; padding: 14px 0; border-radius: 14px; border: 1px solid #e3eae8; background: #fff; color: #1d2b28; }
+.lock-pad button.spacer { border: 0; background: none; }
+.lock-pad button:active { background: #eef5f3; }
+.lock-forgot { margin-top: 14px; background: none; border: 0; color: #0f5f57; font: inherit; font-size: 13px; text-decoration: underline; }
+body.locked { overflow: hidden; }
+
+/* كورسات */
+.courses { display: grid; gap: 10px; }
+.course-card { background: #fff; border: 1px solid #e3eae8; border-radius: 14px; padding: 14px; }
+.course-name { font-size: 15px; margin: 0 0 2px; }
+.course-src { font-size: 12px; color: #5b6b67; margin: 0 0 8px; }
+.course-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; }
+.cb { font-size: 11px; background: #f1f6f5; color: #2f4a45; border-radius: 999px; padding: 3px 8px; }
+.cb.free { background: #e6f4ea; color: #1c6b3a; }
+.cb.paid { background: #fdf3e3; color: #7a4a06; }
+.course-why { font-size: 13px; color: #33413e; line-height: 1.6; margin: 0 0 10px; }
+.course-link { display: inline-block; font-size: 13px; font-weight: 700; color: #0f5f57; text-decoration: none; border: 1px solid #bfd6d2; border-radius: 999px; padding: 7px 14px; }
