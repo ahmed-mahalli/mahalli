@@ -1,0 +1,165 @@
+(function () {
+  var D = window.HUB_DATA;
+  var AR = '٠١٢٣٤٥٦٧٨٩';
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var state = { tab: 'channels', ch: 'all', st: 'all', ty: 'all' };
+  var view = document.getElementById('view');
+
+  function ar(n) { return String(n).replace(/\d/g, function (d) { return AR[+d]; }); }
+  function fmtDate(iso) {
+    var p = iso.split('-').map(Number);
+    return ar(p[2]) + ' ' + MONTHS[p[1] - 1];
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+  function linkCard(o) {
+    return '<a class="item" href="' + esc(o.href) + '" data-external data-title="' + esc(o.name) + '" target="_blank" rel="noreferrer">' +
+      '<span class="item-body"><span class="item-name">' + esc(o.name) + '</span>' +
+      '<span class="item-detail">' + esc(o.detail) + '</span></span>' +
+      '<span class="item-arrow" aria-hidden="true">↗</span></a>';
+  }
+  function group(label, note, body, title) {
+    var kicker = (label && label !== title) ? '<p class="group-label">' + esc(label) + '</p>' : '';
+    return '<section class="group">' +
+      kicker +
+      (title ? '<h2 class="group-title">' + esc(title) + '</h2>' : '') +
+      (note ? '<p class="group-note">' + esc(note) + '</p>' : '') + body + '</section>';
+  }
+
+  /* ---------- القنوات ---------- */
+  function renderChannels() {
+    var yt = D.channels.filter(function (c) { return c.kind === 'يوتيوب'; });
+    var tk = D.channels.filter(function (c) { return c.kind === 'تيك توك'; });
+    view.innerHTML =
+      group('', '', '<div class="list">' + yt.map(linkCard).join('') + '</div>', 'يوتيوب') +
+      group('', '', '<div class="list">' + tk.map(linkCard).join('') + '</div>', 'تيك توك');
+  }
+
+  /* ---------- التطبيقات ---------- */
+  function renderApps() {
+    view.innerHTML =
+      group('', '', '<div class="list">' + D.apps.map(linkCard).join('') + '</div>', 'التطبيقات') +
+      group('', '', '<div class="list">' + D.pages.map(linkCard).join('') + '</div>', 'صفحات بتتابع بيها الشغل');
+  }
+
+  /* ---------- الجاي ---------- */
+  var STATUS_ORDER = { 'مجدول': 0, 'جاهز': 1, 'متحقق': 2, 'مرشح': 3, 'منشور': 4 };
+  var CH_LABEL = { mosques: 'مساجد الله', reels: 'معلومة × دقيقة' };
+
+  function filtered(except) {
+    return D.items.filter(function (it) {
+      if (except !== 'ch' && state.ch !== 'all' && it.ch !== state.ch) return false;
+      if (except !== 'st' && state.st !== 'all' && it.status !== state.st) return false;
+      if (except !== 'ty' && state.ty !== 'all' && it.type !== state.ty) return false;
+      return true;
+    });
+  }
+  function chips(kind, options) {
+    var base = filtered(kind);
+    var html = options.map(function (o) {
+      var n = o.k === 'all' ? base.length : base.filter(function (it) { return (kind === 'ch' ? it.ch : kind === 'st' ? it.status : it.type) === o.k; }).length;
+      var on = (kind === 'ch' ? state.ch : kind === 'st' ? state.st : state.ty) === o.k;
+      return '<button class="chip" type="button" data-facet="' + kind + '" data-value="' + esc(o.k) + '" aria-pressed="' + on + '">' + esc(o.l) + '<b>' + ar(n) + '</b></button>';
+    }).join('');
+    return '<div class="chips">' + html + '</div>';
+  }
+  function renderUpcoming() {
+    var typeCount = {};
+    D.items.forEach(function (it) { typeCount[it.type] = (typeCount[it.type] || 0) + 1; });
+    var types = Object.keys(typeCount).sort(function (a, b) { return typeCount[b] - typeCount[a]; });
+    var statuses = ['مجدول', 'جاهز', 'متحقق', 'مرشح', 'منشور'].filter(function (s) {
+      return D.items.some(function (it) { return it.status === s; });
+    });
+
+    var rows = filtered(null).slice().sort(function (a, b) {
+      var sa = STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+      if (sa !== 0) return sa;
+      if (a.date && b.date) return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+      if (a.date) return -1;
+      if (b.date) return 1;
+      return 0;
+    });
+
+    var cards = rows.map(function (it) {
+      var meta = [it.meta, it.era].filter(Boolean).join(' · ');
+      return '<article class="card">' +
+        '<div class="card-top"><h3 class="card-title">' + esc(it.title) + '</h3>' +
+        (it.date ? '<span class="card-date">' + fmtDate(it.date) + '</span>' : '') + '</div>' +
+        (meta ? '<p class="card-meta">' + esc(meta) + '</p>' : '') +
+        '<span class="badge" data-status="' + esc(it.status) + '">' + esc(it.status) + '</span>' +
+        '</article>';
+    }).join('');
+
+    view.innerHTML =
+      '<div class="filters">' +
+      '<div><p class="filter-label">القناة</p>' + chips('ch', [{ k: 'all', l: 'الكل' }, { k: 'mosques', l: CH_LABEL.mosques }, { k: 'reels', l: CH_LABEL.reels }]) + '</div>' +
+      '<div><p class="filter-label">الحالة</p>' + chips('st', [{ k: 'all', l: 'الكل' }].concat(statuses.map(function (s) { return { k: s, l: s }; }))) + '</div>' +
+      '<div><p class="filter-label">البلد / النوع</p>' + chips('ty', [{ k: 'all', l: 'الكل' }].concat(types.map(function (t) { return { k: t, l: t }; }))) + '</div>' +
+      '</div>' +
+      '<p class="group-note">' + ar(rows.length) + ' عنصر · الأقرب أولًا</p>' +
+      (rows.length ? '<div class="cards">' + cards + '</div>' : '<p class="empty">مفيش حاجة بالفلتر ده.</p>') +
+      '<p class="group-note" style="margin-top:18px">فيه ٧ مواضيع متحققة كمان من ليستة العشرين لسه أسماؤها مش مسجلة عندي، و١١٢ موضوع في الباك لوج لسه محتاجين تحقق.</p>';
+  }
+
+  /* ---------- المهام ---------- */
+  function taskList(items) {
+    return '<ul class="tasks">' + items.map(function (t) {
+      return '<li class="task"><span class="task-title">' + esc(t.title) + '</span><span class="task-date">' + esc(t.date) + '</span></li>';
+    }).join('') + '</ul>';
+  }
+  function renderTasks() {
+    view.innerHTML =
+      group('', 'اللي لسه مفتوحة، الأقرب ميعادًا الأول.', taskList(D.tasksOpen), 'مهام جاية (' + ar(D.tasksOpen.length) + ')') +
+      group('', 'اللي خلصت، الأحدث الأول.', taskList(D.tasksDone), 'مهام خلصت (' + ar(D.tasksDone.length) + ')');
+  }
+
+  /* ---------- routing ---------- */
+  var ROUTES = { channels: renderChannels, apps: renderApps, upcoming: renderUpcoming, tasks: renderTasks };
+  function route() {
+    var name = (location.hash.replace('#/', '') || 'channels').split('?')[0];
+    if (!ROUTES[name]) name = 'channels';
+    state.tab = name;
+    ROUTES[name]();
+    var tabs = document.querySelectorAll('.tab');
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].getAttribute('data-tab') === name) tabs[i].setAttribute('aria-current', 'page');
+      else tabs[i].removeAttribute('aria-current');
+    }
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (chip) {
+      var facet = chip.getAttribute('data-facet');
+      var val = chip.getAttribute('data-value');
+      if (facet === 'ch') state.ch = val; else if (facet === 'st') state.st = val; else state.ty = val;
+      renderUpcoming();
+      return;
+    }
+    var a = e.target.closest('a[data-external]');
+    if (a && window.Android && window.Android.openExternal) {
+      e.preventDefault();
+      window.Android.openExternal(a.getAttribute('href'), a.getAttribute('data-title') || '');
+    }
+  });
+
+  window.addEventListener('hashchange', route);
+  route();
+
+  /* ---------- PWA ---------- */
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+  }
+  var installBtn = document.getElementById('install');
+  var deferred = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    if (installBtn) installBtn.hidden = false;
+  });
+  if (installBtn) installBtn.addEventListener('click', function () {
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.then(function () { deferred = null; installBtn.hidden = true; });
+  });
+})();
