@@ -7,8 +7,8 @@
 <meta name="description" content="قنواتك وتطبيقاتك ومهامك ومحتواك الجاي في مكان واحد.">
 <meta name="theme-color" content="#f4efec">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="/mahalli/hub/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/mahalli/hub/icon.svg">
+<link rel="icon" href="./icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="كل شغلنا">
 <link rel="stylesheet" href="./styles.css">
@@ -36,9 +36,46 @@
     <h1>كل شغلنا في مكان واحد</h1>
     <p class="head-fact">آخر تحديث: ٨ ديسمبر ٢٠٢٦</p>
     <div class="head-stats" id="stats"></div>
+    <div class="search hero-search"><input id="hubSearch" type="search" placeholder="دوّر في كل حاجة: قناة، تطبيق، كورس، بوست…"></div>
     <p class="head-intro">قنواتك وتطبيقاتك ومهامك ومحتواك الجاي في مكان واحد. اضغط على أي عنصر يفتح عندك.</p>
     <button id="install" class="install" type="button" hidden>ثبّت التطبيق على الشاشة</button>
   </header>
+
+  <nav class="topnav" aria-label="أقسام التطبيق">
+  <a class="tab" href="#/channels" data-tab="channels">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg>
+    <span>القنوات</span>
+  </a>
+  <a class="tab" href="#/apps" data-tab="apps">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+    <span>التطبيقات</span>
+  </a>
+  <a class="tab" href="#/archive" data-tab="archive">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16M6.5 7.5V19a1.5 1.5 0 001.5 1.5h8a1.5 1.5 0 001.5-1.5V7.5M9.5 7.5V5.5A1.5 1.5 0 0111 4h2a1.5 1.5 0 011.5 1.5v2"/></svg>
+    <span>الأرشيف</span>
+  </a>
+  <a class="tab" href="#/upcoming" data-tab="upcoming">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
+    <span>الجاي</span>
+  </a>
+  <a class="tab" href="#/courses" data-tab="courses">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A1.5 1.5 0 016.5 4H19v13.5H6.5A1.5 1.5 0 005 19zM19 17.5v2.5H6.5"/></svg>
+    <span>كورسات</span>
+  </a>
+  <a class="tab" href="#/tasks" data-tab="tasks">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 7h8M12 16h8"/></svg>
+    <span>المهام</span>
+  </a>
+  <a class="tab" href="#/local" data-tab="local">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 014 19z"/></svg>
+    <span>محلّي</span>
+  </a>
+  <a class="tab" href="#/settings" data-tab="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2M12 18.5v2M4.9 7.5l1.7 1M17.4 15.5l1.7 1M4.9 16.5l1.7-1M17.4 8.5l1.7-1"/></svg>
+    <span>الإعدادات</span>
+  </a>
+</nav>
+
 
   <main id="view" class="view" aria-live="polite"></main>
 
@@ -97,13 +134,13 @@
 
     <section class="set-sec">
       <h2>عن التطبيق</h2>
-      <p class="hint">كل شغلنا في مكان واحد — نسخة <span id="verLabel">٢٫٠</span>.</p>
+      <p class="hint">كل شغلنا في مكان واحد — نسخة <span id="verLabel">٢٫٣</span>.</p>
     </section>
   </div>
 
   <footer class="foot">
     <p>كل اللينكات هنا اتفتحت واتأكدت النهاردة ٨ ديسمبر ٢٠٢٦.</p>
-    <p class="foot-ver" id="footVer">الإصدار ٢٫٠</p>
+    <p class="foot-ver" id="footVer">الإصدار ٢٫٣</p>
   </footer>
 </div>
 
@@ -113,8 +150,28 @@
     <span class="grow" id="sheetMsg">محلّي</span>
     <button type="button" class="icon-btn" id="sheetReload">تحديث</button>
   </div>
-  <div id="sheetBody" style="flex:1; display:flex"></div>
+  <div id="sheetBody" style="flex:1; display:flex; position:relative"></div>
+  <div class="frame-loading" id="frameLoading" hidden><span class="spinner"></span><span>بنجهّز محلّي…</span></div>
 </div>
+
+<div class="sheet addsheet" id="addSheet" hidden>
+  <div class="sheet-bar">
+    <button type="button" class="icon-btn" id="addClose">إلغاء</button>
+    <span class="grow">إضافة سريعة</span>
+  </div>
+  <div class="add-wrap">
+    <div class="seg" id="addSeg">
+      <button type="button" data-add="expense" aria-pressed="true">مصروف</button>
+      <button type="button" data-add="debt">مديونية</button>
+      <button type="button" data-add="invest">استثمار</button>
+    </div>
+    <div id="addBody" class="add-body"></div>
+    <button type="button" class="btn btn-block" id="addSave">احفظ</button>
+  </div>
+</div>
+
+<button type="button" class="fab" id="fabAdd" aria-label="إضافة سريعة">+</button>
+<div class="toast" id="toast" hidden></div>
 
 <div class="modal" id="editModal" hidden>
   <div class="modal-box">
@@ -127,40 +184,6 @@
   </div>
 </div>
 
-<nav class="bottomnav" aria-label="أقسام التطبيق">
-  <a class="tab" href="#/channels" data-tab="channels">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg>
-    <span>القنوات</span>
-  </a>
-  <a class="tab" href="#/apps" data-tab="apps">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
-    <span>التطبيقات</span>
-  </a>
-  <a class="tab" href="#/archive" data-tab="archive">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16M6.5 7.5V19a1.5 1.5 0 001.5 1.5h8a1.5 1.5 0 001.5-1.5V7.5M9.5 7.5V5.5A1.5 1.5 0 0111 4h2a1.5 1.5 0 011.5 1.5v2"/></svg>
-    <span>الأرشيف</span>
-  </a>
-  <a class="tab" href="#/upcoming" data-tab="upcoming">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
-    <span>الجاي</span>
-  </a>
-  <a class="tab" href="#/courses" data-tab="courses">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A1.5 1.5 0 016.5 4H19v13.5H6.5A1.5 1.5 0 005 19zM19 17.5v2.5H6.5"/></svg>
-    <span>كورسات</span>
-  </a>
-  <a class="tab" href="#/tasks" data-tab="tasks">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 7h8M12 16h8"/></svg>
-    <span>المهام</span>
-  </a>
-  <a class="tab" href="#/local" data-tab="local">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 014 19z"/></svg>
-    <span>محلّي</span>
-  </a>
-  <a class="tab" href="#/settings" data-tab="settings">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2M12 18.5v2M4.9 7.5l1.7 1M17.4 15.5l1.7 1M4.9 16.5l1.7-1M17.4 8.5l1.7-1"/></svg>
-    <span>الإعدادات</span>
-  </a>
-</nav>
 
 <script src="./data.js"></script>
 <script src="./app.js"></script>

@@ -369,7 +369,7 @@
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (!k || k === 'hub.lock.v1') continue; /* قفل الصفحة ملك الجهاز ده، مش جزء من البيانات */
+        if (!k || k === 'hub.lock.v1' || k === 'hub.prices.v1') continue; /* قفل الصفحة وأسعار اليوم ملك الجهاز ده، مش جزء من البيانات */
         out[k] = maybeParse(localStorage.getItem(k));
       }
     } catch (e) {}
@@ -597,7 +597,10 @@
       return;
     }
     setMsg('تم استيراد ' + ar(lsN) + ' مفتاح' + (idbN ? ' + ' + ar(idbN) + ' سجل' : '') + '. بعيد تحميل التطبيق…');
-    putIdb(r.idb).then(reload).catch(function () {
+    var idbMap = {};
+    Object.keys(r.ls || {}).forEach(function (k) { if (k !== 'hub.lock.v1') idbMap[k] = r.ls[k]; });
+    Object.keys(r.idb || {}).forEach(function (k) { idbMap[k] = r.idb[k]; });
+    putIdb(idbMap).then(function () { return hydrateStores(); }).then(reload).catch(function () {
       setMsg('اتحمّل ' + ar(lsN) + ' مفتاح، وقاعدة البيانات ما اتحمّلتش — التطبيق هيعيد التحميل من التخزين المحلي.');
       reload();
     });
@@ -647,7 +650,7 @@
   /* ================= v2.0: الوضع الليلي ================= */
   var THEME_KEY = 'hub.theme.v1';
   var themeChoice = 'system';
-  var APP_VER_AR = '٢٫٠';
+  var APP_VER_AR = '٢٫٣';
   var CATS = { food: 'أكل وشرب', transport: 'مواصلات', home: 'بيت', bills: 'فواتير', health: 'صحة', education: 'تعليم', clothes: 'لبس', fun: 'ترفيه', other: 'أخرى' };
   var INV_TYPES = { stock: 'سهم', gold: 'ذهب', usd: 'دولار', land: 'أرض', fund: 'صندوق', other: 'أخرى' };
   var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -725,18 +728,81 @@
   function lsSet(k, v) {
     try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; }
   }
+  /* ===== مخزن محلّي الحقيقي: IndexedDB (mahalli-store/kv) والـlocalStorage مرآة =====
+     محلّي بيقرا من IDB الأول، فلو الهَب كتب في localStorage بس التعديل ما يوصلش لمحلّي. */
+  var DATA_KEYS = ['masarifi.v1', 'madiniyat.v1', 'masarifi.inv.v1', 'startup.v1', 'products.v1', 'sales.v1', 'purchases.v1'];
+  var idbCache = {}, idbReady = false;
+  function idbGetOne(k) {
+    return openIdb().then(function (db) {
+      return new Promise(function (res) {
+        try {
+          if (!db.objectStoreNames || !db.objectStoreNames.contains('kv')) { res(undefined); return; }
+          var q = db.transaction('kv', 'readonly').objectStore('kv').get(k);
+          q.onsuccess = function () { res(q.result); };
+          q.onerror = function () { res(undefined); };
+        } catch (e) { res(undefined); }
+      });
+    }).catch(function () { return undefined; });
+  }
+  function idbPutOne(k, str) {
+    return openIdb().then(function (db) {
+      return new Promise(function (res, rej) {
+        if (!db.objectStoreNames || !db.objectStoreNames.contains('kv')) { rej(new Error('no kv store')); return; }
+        var tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(str, k);
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = function () { rej(tx.error); };
+        tx.onabort = function () { rej(tx.error || new Error('aborted')); };
+      });
+    });
+  }
+  /* قراءة متزامنة من كاش اتعمر من IDB (مصدر الحقيقة) */
+  function getStore(k) {
+    if (idbReady && Object.prototype.hasOwnProperty.call(idbCache, k)) return idbCache[k];
+    return lsGet(k);
+  }
+  /* كتابة على المخزنين مع بعض: IDB (اللي محلّي بيقرا منه) + localStorage مرآة */
+  function setStore(k, v) {
+    var str;
+    try { str = JSON.stringify(v); } catch (e) { return false; }
+    var okLs = lsSet(k, v);
+    idbCache[k] = maybeParse(str);
+    idbReady = true;
+    idbPutOne(k, str).catch(function () { /* المرآة في localStorage بتغطي */ });
+    return okLs || true;
+  }
+  /* تعمير الكاش من IDB + ترحيل أي مفتاح موجود في localStorage بس */
+  function hydrateStores() {
+    var changed = false;
+    return Promise.all(DATA_KEYS.map(function (k) {
+      return idbGetOne(k).then(function (raw) {
+        var val = (raw === undefined || raw === null) ? null : maybeParse(raw);
+        if (val && typeof val === 'object') {
+          idbCache[k] = val;
+          if (JSON.stringify(val) !== JSON.stringify(lsGet(k))) { lsSet(k, val); changed = true; }
+        } else {
+          var lv = lsGet(k);
+          if (lv != null) {
+            idbCache[k] = lv;
+            idbPutOne(k, JSON.stringify(lv)).catch(function () {});
+            changed = true;
+          }
+        }
+      });
+    })).then(function () { idbReady = true; return changed; }).catch(function () { idbReady = true; return changed; });
+  }
   function masarifiData() {
-    var o = lsGet('masarifi.v1');
+    var o = getStore('masarifi.v1');
     if (!o || typeof o !== 'object') o = {};
     return { rows: Array.isArray(o.rows) ? o.rows : [], budget: Number(o.budget) || 0, raw: o };
   }
   function debtsData() {
-    var o = lsGet('madiniyat.v1');
+    var o = getStore('madiniyat.v1');
     if (!o || typeof o !== 'object') o = {};
     return { rows: Array.isArray(o.rows) ? o.rows : [], raw: o };
   }
   function investData() {
-    var o = lsGet('masarifi.inv.v1');
+    var o = getStore('masarifi.inv.v1');
     if (!o || typeof o !== 'object') o = {};
     return { holdings: Array.isArray(o.holdings) ? o.holdings : [], raw: o };
   }
@@ -926,6 +992,7 @@
   }
   function saveEdit() {
     if (!editCtx) return;
+    if (editCtx.kind !== 'debt' && editCtx.kind !== 'expense') { closeEditor(); return; }
     if (editCtx.kind === 'debt') {
       var d = debtsData(), rows = d.rows.slice();
       var r = (rows[editCtx.idx] || []).slice();
@@ -940,7 +1007,7 @@
       rows[editCtx.idx] = r;
       var raw = d.raw || {};
       raw.rows = rows;
-      if (!lsSet('madiniyat.v1', raw)) { setMsg('مش قادر أحفظ على الجهاز ده.'); return; }
+      if (!setStore('madiniyat.v1', raw)) { setMsg('مش قادر أحفظ على الجهاز ده.'); return; }
     } else if (editCtx.kind === 'expense') {
       var e = masarifiData(), rows2 = e.rows.slice();
       var r2 = (rows2[editCtx.idx] || []).slice();
@@ -955,7 +1022,7 @@
       rows2[editCtx.idx] = r2;
       var raw2 = e.raw || {};
       raw2.rows = rows2;
-      if (!lsSet('masarifi.v1', raw2)) { setMsg('مش قادر أحفظ على الجهاز ده.'); return; }
+      if (!setStore('masarifi.v1', raw2)) { setMsg('مش قادر أحفظ على الجهاز ده.'); return; }
     }
     closeEditor();
     renderDash();
@@ -981,7 +1048,7 @@
     if (!window.confirm('متأكد تحذف «' + name + '»؟ الحذف نهائي.')) return;
     rows.splice(idx, 1);
     raw.rows = rows;
-    if (!lsSet(store, raw)) { setMsg('مش قادر أحفظ على الجهاز ده.'); return; }
+    if (!setStore(store, raw)) { setMsg('مش قادر أحفظ على الجهاز ده.'); return; }
     renderDash();
     frameStale = true;
     setMsg('اتحذف.');
@@ -1090,10 +1157,16 @@
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('#openLocal')) { openSheet(); return; }
+    if (t.closest('#pricesRefresh')) { pricesRefresh(); return; }
     if (t.closest('#localRetry')) { openSheet(); return; }
     if (t.closest('#sheetClose')) { closeSheet(); return; }
     if (t.closest('#sheetReload')) { reloadFrame(); return; }
-    if (t.closest('#editSave')) { if (editCtx && editCtx.kind === 'pin') savePin(); else saveEdit(); return; }
+    if (t.closest('#editSave')) {
+      if (editCtx && editCtx.kind === 'pin') savePin();
+      else if (editCtx && editCtx.kind === 'invest') saveInvest();
+      else saveEdit();
+      return;
+    }
     if (t.closest('#editCancel')) { closeEditor(); return; }
     if (t.closest('#pinChange')) { openPinEditor(); return; }
     if (t.closest('#footVer')) { verTap(); return; }
@@ -1129,10 +1202,580 @@
   themeChoice = readTheme();
   applyTheme();
 
+  /* ================= v2.1: جولة التصميم ================= */
+  var TODAY_ISO = function () {
+    var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+  };
+
+  /* ---------- توست ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.hidden = false;
+    t.classList.add('on');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.hidden = true; }, 260); }, 2200);
+  }
+
+  /* ---------- مؤشر تحميل الإطار ---------- */
+  function frameLoading(show) {
+    var el = document.getElementById('frameLoading');
+    if (el) el.hidden = !show;
+  }
+
+  /* ---------- استثمارات: مجموع ---------- */
+  function invTotals() {
+    var inv = investData(), value = 0, cost = 0, n = 0;
+    inv.holdings.forEach(function (h) {
+      var q = Number(h[3]) || 0, buy = Number(h[4]) || 0, now = Number(h[5]) || 0;
+      if (!q) return;
+      n++;
+      value += q * (now || buy);
+      cost += q * buy;
+    });
+    return { value: value, cost: cost, profit: value - cost, count: n };
+  }
+
+  /* ===== أسعار يومية من prices.json ===== */
+  var PRICES_KEY = 'hub.prices.v1';
+  /* ملف الأسعار اليومي: اللينك اللايف الأول، وبعده نسخة نفس الأصل */
+  var PRICES_URLS = [
+    'https://ahmed-mahalli.github.io/mahalli/hub/prices.json',
+    './prices.json'
+  ];
+  var PRICES_MAX_AGE = 3; /* أيام */
+  var prices = (function () {
+    var p = lsGet(PRICES_KEY);
+    if (!p || typeof p !== 'object') p = {};
+    return {
+      updated: p.updated || null,
+      rates: (p.rates && typeof p.rates === 'object') ? p.rates : {},
+      stocks: (p.stocks && typeof p.stocks === 'object') ? p.stocks : {},
+      fetchedAt: p.fetchedAt || null
+    };
+  })();
+  var pricesBusy = false;
+  function savePrices() { try { localStorage.setItem(PRICES_KEY, JSON.stringify(prices)); } catch (e) {} }
+  function isoToday() {
+    var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+  }
+  function dayDiff(a, b) {
+    if (!a || !b) return null;
+    var t1 = new Date(a + 'T00:00:00').getTime(), t2 = new Date(b + 'T00:00:00').getTime();
+    if (!isFinite(t1) || !isFinite(t2)) return null;
+    return Math.round((t2 - t1) / 86400000);
+  }
+  function pricesAge() { return prices.updated ? dayDiff(prices.updated, isoToday()) : null; }
+  /* سعر الأصل من الملف: الرمز الأول، وبعده النوع (دولار/ذهب) */
+  function priceFor(h) {
+    if (!h) return null;
+    var sym = String(h[6] || '').trim().toUpperCase();
+    if (sym && prices.stocks && prices.stocks[sym] != null) {
+      var sv = Number(prices.stocks[sym]);
+      if (isFinite(sv) && sv > 0) return { v: sv, from: 'stock' };
+    }
+    var t = String(h[2] || '');
+    if (prices.rates) {
+      var keys = [];
+      if (t === 'usd') keys = ['USD'];
+      else if (t === 'gold') {
+        /* العيار من الرمز لو مكتوب (G21/G24)، وإلا ٢١ */
+        var karat = sym === 'G24' ? 'G24' : (sym === 'G21' ? 'G21' : 'G21');
+        keys = [karat, 'GOLD' + karat.slice(1)];
+      }
+      for (var i = 0; i < keys.length; i++) {
+        if (prices.rates[keys[i]] != null) {
+          var rv = Number(prices.rates[keys[i]]);
+          if (isFinite(rv) && rv > 0) return { v: rv, from: 'rate' };
+        }
+      }
+    }
+    return null;
+  }
+  function pricesLabel() {
+    if (!prices.updated) return 'مفيش ملف أسعار لسه — كل الأسعار يدوية.';
+    var age = pricesAge();
+    if (age != null && age > PRICES_MAX_AGE) return 'الأسعار مش محدثة · آخر ملف: ' + prices.updated + ' (قبل ' + ar(age) + ' يوم)';
+    if (age === 0) return 'آخر تحديث للأسعار: النهاردة (' + prices.updated + ') · أسعار إغلاق، مش لحظية';
+    return 'آخر تحديث للأسعار: ' + prices.updated + ' · أسعار إغلاق، مش لحظية';
+  }
+  /* يطبّق الأسعار على الاستثمارات ويكتبها في التخزين */
+  function applyPrices() {
+    var inv = investData();
+    if (!inv.holdings.length) return 0;
+    var holdings = inv.holdings.map(function (h) { return h.slice(); });
+    var changed = 0;
+    holdings.forEach(function (h) {
+      var p = priceFor(h);
+      if (!p) return;
+      if (Number(h[5]) !== p.v) { h[5] = p.v; changed++; }
+      while (h.length < 8) h.push(null);
+      h[7] = isoToday();
+    });
+    if (changed) {
+      var raw = inv.raw || {};
+      raw.holdings = holdings;
+      setStore('masarifi.inv.v1', raw);
+      frameStale = true;
+      renderDash();
+    }
+    return changed;
+  }
+  function pricesRefresh() {
+    if (pricesBusy) return Promise.resolve(false);
+    pricesBusy = true;
+    var line = document.querySelector('.prices-line');
+    if (line) line.textContent = 'بجيب الأسعار…';
+    return fetchPrices().then(function (r) {
+      pricesBusy = false;
+      if (r.ok) { toast('الأسعار اتحدّثت' + (r.changed ? ' · ' + ar(r.changed) + ' أصل' : '')); }
+      else { toast(r.why || 'مفيش تحديث'); }
+      renderDash();
+      return r.ok;
+    }).catch(function () { pricesBusy = false; return false; });
+  }
+  function fetchPrices() {
+    if (!window.fetch) return Promise.resolve({ ok: false, why: 'الجهاز ده مش بيدعم التحديث' });
+    function getJson(i) {
+      if (i >= PRICES_URLS.length) return Promise.reject(new Error('مفيش نت'));
+      var url = PRICES_URLS[i] + (PRICES_URLS[i].charAt(0) === '.' ? '?t=' : (PRICES_URLS[i].indexOf('?') >= 0 ? '&' : '?') + 't=') + Date.now();
+      return fetch(url, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).catch(function () { return getJson(i + 1); });
+    }
+    return getJson(0).then(function (j) {
+      if (!j || typeof j !== 'object') throw new Error('شكل الملف مش صح');
+      var upd = String(j.updated || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(upd)) throw new Error('مفيش تاريخ تحديث في الملف');
+      var nRates = Object.keys(j.rates || {}).length, nStocks = Object.keys(j.stocks || {}).length;
+      if (!nRates && !nStocks) throw new Error('الملف فاضي');
+      prices.updated = upd;
+      prices.rates = (j.rates && typeof j.rates === 'object') ? j.rates : {};
+      prices.stocks = (j.stocks && typeof j.stocks === 'object') ? j.stocks : {};
+      prices.fetchedAt = new Date().toISOString();
+      savePrices();
+      var age = pricesAge();
+      if (age != null && age > PRICES_MAX_AGE) {
+        renderDash();
+        return { ok: false, why: 'ملف الأسعار قديم (' + prices.updated + ') — سيبت أسعارك زي ما هي' };
+      }
+      var changed = applyPrices();
+      renderDash();
+      return { ok: true, changed: changed };
+    }).catch(function (e) {
+      return { ok: false, why: 'مش قادر أجيب الأسعار (' + (e && e.message ? e.message : 'مفيش نت') + ')' };
+    });
+  }
+
+  /* ---------- الداشبورد الجديد: شاشة بتحكي القصة ---------- */
+  function renderDash() {
+    var dash = document.getElementById('dash');
+    if (!dash) return;
+    var now = new Date();
+    var mk = monthKey(now);
+    var today = TODAY_ISO();
+    var ex = masarifiData(), db = debtsData(), inv = investData();
+    var monthRows = ex.rows.filter(function (r) { return rowDate(r).slice(0, 7) === mk; });
+    var monthTotal = monthRows.reduce(function (s, r) { return s + (Number(r[2]) || 0); }, 0);
+    var todayTotal = ex.rows.filter(function (r) { return rowDate(r) === today; })
+      .reduce(function (s, r) { return s + (Number(r[2]) || 0); }, 0);
+    var oweMe = 0, iOwe = 0;
+    db.rows.forEach(function (r) {
+      var v = Number(r[3]) || 0;
+      if (r[2] === 'li') oweMe += v; else iOwe += v;
+    });
+    var hasAny = ex.rows.length || db.rows.length || inv.holdings.length || ex.budget;
+    if (!hasAny) {
+      dash.innerHTML = '<div class="dash-head"><h2 class="dash-title">محلّي</h2>' +
+        '<span class="dash-date">' + esc(MONTHS_AR[now.getMonth()] + ' ' + ar(now.getFullYear())) + '</span></div>' +
+        '<div class="empty empty-art"><span class="empty-icon">🧾</span>' +
+        '<p class="empty-title">لسه مفيش أرقام</p>' +
+        '<p class="empty-sub">سجّل أول مصروف من الزرار اللي تحت، والشاشة دي هتحكي لك شهرك أول بأول.</p>' +
+        '<button type="button" class="btn btn-soft" id="emptyAdd">سجّل أول مصروف</button></div>' +
+        '<button type="button" class="btn btn-block btn-ghost" id="openLocal" style="margin-top:12px">افتح محلّي كامل</button>';
+      return;
+    }
+
+    var day = now.getDate();
+    var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    var avg = day > 0 ? monthTotal / day : 0;
+    var remain = ex.budget > 0 ? ex.budget - monthTotal : null;
+    var pct = ex.budget > 0 ? Math.min(100, Math.round(monthTotal / ex.budget * 100)) : 0;
+    var projection = '';
+    if (ex.budget > 0 && avg > 0 && remain > 0) {
+      var daysLeft = Math.floor(remain / avg);
+      var target = new Date(now.getFullYear(), now.getMonth(), day + daysLeft);
+      projection = daysLeft >= daysInMonth - day
+        ? 'بالمعدل ده الميزانية مكفية لآخر الشهر'
+        : ('بالمعدل ده الميزانية تكفي لحد ' + ar(target.getDate()) + ' ' + MONTHS_AR[target.getMonth()]);
+    } else if (ex.budget > 0 && remain <= 0) {
+      projection = 'خلصت الميزانية الشهر ده';
+    } else if (ex.budget <= 0) {
+      projection = 'حدد ميزانية من محلّي عشان أعرف أحسبلك الباقي';
+    }
+
+    var invT = invTotals();
+    var sparkMonths = [], sparkSums = [];
+    for (var si = 5; si >= 0; si--) {
+      var sd = new Date(now.getFullYear(), now.getMonth() - si, 1);
+      var sk = monthKey(sd);
+      sparkMonths.push(MONTHS_AR[sd.getMonth()]);
+      sparkSums.push(ex.rows.filter(function (r) { return rowDate(r).slice(0, 7) === sk; })
+        .reduce(function (acc, r) { return acc + (Number(r[2]) || 0); }, 0));
+    }
+    var sparkMax = Math.max.apply(null, sparkSums.concat([1]));
+    var sparkHtml = '<div class="hero-spark">' + sparkSums.map(function (v, i) {
+      var h = v > 0 ? Math.max(12, Math.round(v / sparkMax * 100)) : 6;
+      return '<span class="hs-col' + (i === sparkSums.length - 1 ? ' is-now' : '') + '"><i style="height:' + h + '%"></i></span>';
+    }).join('') + '</div>' +
+      '<div class="hero-spark-cap"><span>' + esc(sparkMonths[0]) + '</span><span>آخر ٦ شهور · ' +
+      esc(sparkMonths[sparkMonths.length - 1]) + '</span></div>';
+    var html = '';
+
+    /* الهيرو */
+    html += '<section class="hero">' +
+      '<div class="hero-top"><span class="hero-k">صرفت في ' + esc(MONTHS_AR[now.getMonth()]) + '</span>' +
+      '<span class="hero-chip">' + ar(monthRows.length) + ' عملية</span></div>' +
+      '<div class="hero-v">' + money(monthTotal) + '<small>ج.م</small></div>' +
+      (ex.budget > 0
+        ? '<div class="hero-bar"><span style="width:' + pct + '%"></span></div>' +
+          '<div class="hero-foot"><span>فاضل ' + money(remain) + ' ج.م</span><span>من ' + money(ex.budget) + ' ج.م</span></div>'
+        : '<div class="hero-foot"><span>مفيش ميزانية محددة</span></div>') +
+      sparkHtml +
+      (projection ? '<p class="hero-note">' + esc(projection) + '</p>' : '') +
+      '</section>';
+
+    /* ميني ستاتس */
+    html += '<div class="mini-grid">' +
+      '<div class="mini"><span class="mini-k">النهاردة</span><b class="mini-v">' + money(todayTotal) + '</b></div>' +
+      '<div class="mini"><span class="mini-k">مستحق ليا</span><b class="mini-v accent">' + money(oweMe) + '</b></div>' +
+      '<div class="mini"><span class="mini-k">عليا</span><b class="mini-v danger">' + money(iOwe) + '</b></div>' +
+      '</div>';
+
+    /* رايح فين */
+    html += '<div class="card-block"><div class="block-head"><h3>رايح فين</h3>' +
+      '<span class="block-sub">' + esc(MONTHS_AR[now.getMonth()]) + '</span></div>' +
+      catBreakdown(monthRows) + '</div>';
+
+    /* جاي إيه */
+    var coming = [];
+    if (ex.budget > 0 && remain > 0) coming.push('فاضل من ميزانية الشهر ' + money(remain) + ' ج.م');
+    if (iOwe > 0) coming.push('عليك ' + money(iOwe) + ' ج.م مديونية');
+    if (oweMe > 0) coming.push('ليك عند الناس ' + money(oweMe) + ' ج.م');
+    if (avg > 0) coming.push('متوسط صرفك اليومين دول ' + money(Math.round(avg)) + ' ج.م في اليوم');
+    if (coming.length) {
+      html += '<div class="card-block"><div class="block-head"><h3>جاي إيه</h3></div><ul class="story-list">' +
+        coming.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+    }
+
+    /* آخر الحركات */
+    if (ex.rows.length) {
+      var sorted = ex.rows.slice().sort(function (a, b) { return rowDate(b) < rowDate(a) ? -1 : 1; });
+      html += '<div class="card-block"><div class="block-head"><h3>آخر الحركات</h3>' +
+        '<span class="block-sub">تعديل أو حذف من هنا</span></div><div class="list">' +
+        sorted.slice(0, 6).map(function (r) {
+          var idx = ex.rows.indexOf(r);
+          var sub = rowDate(r) + (r[4] ? ' · ' + String(r[4]) : '');
+          return dashRow('expense', idx, CATS[String(r[3])] || String(r[3] || 'أخرى'), sub, r[2], null);
+        }).join('') + '</div>' +
+        (ex.rows.length > 6 ? '<button type="button" class="btn btn-ghost btn-block" id="openLocal" style="margin-top:10px">شوف كل الحركات في محلّي</button>' : '') +
+        '</div>';
+    }
+
+    /* المديونيات */
+    if (db.rows.length) {
+      html += '<div class="card-block"><div class="block-head"><h3>المديونيات</h3>' +
+        '<span class="block-sub">ليا وعليا</span></div><div class="list">' +
+        db.rows.map(function (r, idx) {
+          var isLi = r[2] === 'li';
+          return dashRow('debt', idx, String(r[1] || 'بدون اسم'), (isLi ? 'ليا' : 'عليا') + (r[4] ? ' · ' + String(r[4]) : ''), r[3], isLi ? 'in' : 'out');
+        }).join('') + '</div></div>';
+    }
+
+    /* الاستثمارات */
+    if (inv.holdings.length) {
+      var pl = invT.profit, plPct = invT.cost > 0 ? (pl / invT.cost * 100) : 0;
+      html += '<div class="card-block"><div class="block-head"><h3>الاستثمارات</h3>' +
+        '<span class="block-sub">' + ar(invT.count) + ' أصل</span></div>' +
+        '<div class="inv-sum">' +
+        '<div><span class="mini-k">إجمالي المحفظة</span><b class="inv-v">' + money(Math.round(invT.value)) + '</b></div>' +
+        '<div><span class="mini-k">الربح/الخسارة</span><b class="inv-v ' + (pl >= 0 ? 'accent' : 'danger') + '">' +
+        (pl >= 0 ? '+' : '') + money(Math.round(pl)) + '</b>' +
+        '<span class="inv-delta ' + (pl >= 0 ? 'up' : 'down') + '">' + (pl >= 0 ? '+' : '') + money(Math.round(plPct * 10) / 10) + '٪</span></div></div>' +
+        '<div class="list">' +
+        inv.holdings.map(function (h, idx) {
+          var t = INV_TYPES[String(h[2])] || String(h[2] || '');
+          var q = Number(h[3]) || 0, buy = Number(h[4]) || 0, cur = Number(h[5]) || buy;
+          var val = q * cur, cost = q * buy, diff = val - cost;
+          var pct = cost > 0 ? (diff / cost * 100) : 0;
+          var auto = priceFor(h);
+          return '<div class="row inv-row"><div class="row-main">' +
+            '<div class="row-title">' + esc(String(h[1] || 'بدون اسم')) +
+            (auto ? ' <span class="tag-auto">سعر يومي</span>' : ' <span class="tag-manual">سعر يدوي</span>') + '</div>' +
+            '<div class="row-sub">' + esc(t) + ' · ' + money(q) + ' × ' + money(cur) + '</div>' +
+            (buy ? '<div class="row-sub inv-buy">شريت بـ' + money(buy) + '</div>' : '') + '</div>' +
+            '<div class="row-amt">' + money(Math.round(val)) +
+            '<span class="inv-delta ' + (diff >= 0 ? 'up' : 'down') + '">' + (diff >= 0 ? '+' : '') + money(Math.round(diff)) +
+            ' · ' + (diff >= 0 ? '+' : '') + money(Math.round(pct * 10) / 10) + '٪</span></div>' +
+            '<div class="row-actions"><button type="button" class="icon-btn" data-edit="invest" data-idx="' + idx + '">تعديل</button></div></div>';
+        }).join('') + '</div>' +
+        '<p class="hint prices-line">' + esc(pricesLabel()) + '</p>' +
+        '<button type="button" class="btn btn-soft btn-block" id="pricesRefresh">حدّث الأسعار دلوقتي</button>' +
+        '</div>';
+    }
+
+    html += '<button type="button" class="btn btn-ghost btn-block" id="openLocal" style="margin-top:14px">افتح محلّي كامل</button>';
+    dash.innerHTML = html;
+  }
+
+  /* ---------- محرّر الاستثمار (إضافة وتعديل) ---------- */
+  function invTypesOptions(sel) {
+    return Object.keys(INV_TYPES).map(function (k) {
+      return '<option value="' + k + '"' + (sel === k ? ' selected' : '') + '>' + esc(INV_TYPES[k]) + '</option>';
+    }).join('');
+  }
+  function openInvestEditor(idx) {
+    var modal = document.getElementById('editModal');
+    var box = document.getElementById('editFields');
+    var title = document.getElementById('editTitle');
+    if (!modal || !box || !title) return;
+    var inv = investData();
+    var h = (idx == null) ? [] : (inv.holdings[idx] || []);
+    editCtx = { kind: 'invest', idx: (idx == null ? -1 : idx) };
+    title.textContent = (idx == null) ? 'إضافة استثمار' : 'تعديل استثمار';
+    var html = '';
+    html += fieldInput('iName', 'الاسم', h[1] || '', 'text', 'autofocus');
+    html += '<div class="field"><label for="iType">النوع</label><select id="iType">' + invTypesOptions(h[2] || 'stock') + '</select></div>';
+    html += fieldInput('iQty', 'الكمية', h[3] == null ? '' : h[3], 'number', 'inputmode="decimal" step="any"');
+    html += fieldInput('iBuy', 'سعر الشراء', h[4] == null ? '' : h[4], 'number', 'inputmode="decimal" step="any"');
+    html += fieldInput('iNow', 'السعر دلوقتي', h[5] == null ? '' : h[5], 'number', 'inputmode="decimal" step="any"');
+    html += fieldInput('iSym', 'الرمز (لأسهم البورصة بس)', h[6] || '', 'text', 'placeholder="مثال: COMI"');
+    box.innerHTML = html;
+    modal.hidden = false;
+  }
+  function saveInvest() {
+    if (!editCtx || editCtx.kind !== 'invest') return;
+    var inv = investData(), holdings = inv.holdings.slice();
+    var name = valOf('iName'), type = valOf('iType') || 'stock';
+    var qty = Number(valOf('iQty')), buy = Number(valOf('iBuy')), nowP = Number(valOf('iNow'));
+    var sym = valOf('iSym');
+    if (!name) { toast('اكتب اسم الأصل'); return false; }
+    if (!isFinite(qty) || qty <= 0) { toast('الكمية لازم تكون أكبر من صفر'); return false; }
+    if (!isFinite(buy) || buy < 0) { toast('سعر الشراء لازم يكون رقم'); return false; }
+    if (!isFinite(nowP) || nowP < 0) nowP = buy;
+    var row;
+    if (editCtx.idx >= 0) {
+      row = (holdings[editCtx.idx] || []).slice();
+    } else {
+      row = ['h' + Date.now(), '', 'stock', 0, 0, 0, null, null];
+    }
+    row[0] = row[0] || ('h' + Date.now());
+    row[1] = name;
+    row[2] = type;
+    row[3] = qty;
+    row[4] = buy;
+    row[5] = nowP;
+    row[6] = sym ? sym : (type === 'stock' ? null : null);
+    if (row.length < 8) row.push(null);
+    if (editCtx.idx >= 0) holdings[editCtx.idx] = row; else holdings.push(row);
+    var raw = inv.raw || {};
+    raw.holdings = holdings;
+    if (!setStore('masarifi.inv.v1', raw)) { toast('مش قادر أحفظ على الجهاز ده'); return false; }
+    var wasEdit = editCtx.idx >= 0;
+    closeEditor();
+    renderDash();
+    frameStale = true;
+    toast(wasEdit ? 'الاستثمار اتعدّل' : 'الاستثمار اتضاف');
+    return true;
+  }
+
+  /* ---------- إضافة سريعة من أي مكان ---------- */
+  var addKind = 'expense';
+  function addFields(kind) {
+    var html = '';
+    if (kind === 'expense') {
+      html += '<div class="add-amount"><input id="aAmount" type="number" inputmode="decimal" step="0.01" placeholder="0" aria-label="المبلغ"></div>';
+      html += '<div class="add-chips" id="aCats">' + Object.keys(CATS).map(function (k) {
+        return '<button type="button" class="chip" data-acat="' + k + '" aria-pressed="' + (k === 'food') + '">' + esc(CATS[k]) + '</button>';
+      }).join('') + '</div>';
+      html += '<div class="field"><label for="aDate">التاريخ</label><input id="aDate" type="date" value="' + TODAY_ISO() + '"></div>';
+      html += fieldInput('aNote', 'ملاحظة (اختياري)', '');
+    } else if (kind === 'debt') {
+      html += fieldInput('aName', 'الاسم', '', 'text', 'autofocus');
+      html += '<div class="field"><label for="aKind">النوع</label><select id="aKind">' +
+        '<option value="li">ليا (حد مديني)</option><option value="ali">عليا (أنا مدين)</option></select></div>';
+      html += '<div class="add-amount"><input id="aAmount" type="number" inputmode="decimal" step="0.01" placeholder="0" aria-label="المبلغ"></div>';
+      html += fieldInput('aNote', 'ملاحظة (اختياري)', '');
+    } else {
+      html += fieldInput('iName', 'الاسم', '', 'text', 'autofocus');
+      html += '<div class="field"><label for="iType">النوع</label><select id="iType">' + invTypesOptions('stock') + '</select></div>';
+      html += fieldInput('iQty', 'الكمية', '', 'number', 'inputmode="decimal" step="any"');
+      html += fieldInput('iBuy', 'سعر الشراء', '', 'number', 'inputmode="decimal" step="any"');
+      html += fieldInput('iNow', 'السعر دلوقتي', '', 'number', 'inputmode="decimal" step="any"');
+    }
+    return html;
+  }
+  function openAdd(kind) {
+    var sh = document.getElementById('addSheet');
+    var body = document.getElementById('addBody');
+    var seg = document.getElementById('addSeg');
+    if (!sh || !body) return;
+    addKind = kind || 'expense';
+    if (seg) {
+      var bs = seg.querySelectorAll('button[data-add]');
+      for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(bs[i].getAttribute('data-add') === addKind));
+    }
+    body.innerHTML = addFields(addKind);
+    sh.hidden = false;
+    setTimeout(function () {
+      var f = body.querySelector('input');
+      if (f && addKind !== 'expense') { try { f.focus(); } catch (e) {} }
+    }, 120);
+  }
+  function closeAdd() {
+    var sh = document.getElementById('addSheet');
+    if (sh) sh.hidden = true;
+    var body = document.getElementById('addBody');
+    if (body) body.innerHTML = '';
+  }
+  function saveAdd() {
+    if (addKind === 'expense') {
+      var amt = Number(valOf('aAmount'));
+      var cat = 'food';
+      var on = document.querySelector('#aCats .chip[aria-pressed="true"]');
+      if (on) cat = on.getAttribute('data-acat');
+      if (!isFinite(amt) || amt <= 0) { toast('اكتب مبلغ أكبر من صفر'); return; }
+      var ex = masarifiData(), rows = ex.rows.slice();
+      rows.push(['x' + Date.now(), valOf('aDate') || TODAY_ISO(), amt, cat, valOf('aNote')]);
+      var raw = ex.raw || {};
+      raw.rows = rows;
+      if (!setStore('masarifi.v1', raw)) { toast('مش قادر أحفظ على الجهاز ده'); return; }
+    } else if (addKind === 'debt') {
+      var name = valOf('aName'), amt2 = Number(valOf('aAmount'));
+      if (!name) { toast('اكتب الاسم'); return; }
+      if (!isFinite(amt2) || amt2 <= 0) { toast('اكتب مبلغ أكبر من صفر'); return; }
+      var db = debtsData(), rows2 = db.rows.slice();
+      rows2.push(['d' + Date.now(), name, valOf('aKind') === 'li' ? 'li' : 'ali', amt2, valOf('aNote')]);
+      var raw2 = db.raw || {};
+      raw2.rows = rows2;
+      if (!setStore('madiniyat.v1', raw2)) { toast('مش قادر أحفظ على الجهاز ده'); return; }
+    } else {
+      editCtx = { kind: 'invest', idx: -1 };
+      if (saveInvest() === true) closeAdd();
+      return;
+    }
+    closeAdd();
+    renderDash();
+    frameStale = true;
+    toast('اتضاف');
+  }
+
+  /* ---------- بحث شامل في الهَب ---------- */
+  var hubQuery = '';
+  var SEARCH_GROUPS = [
+    { key: 'channels', label: 'القنوات', src: function () { return D.channels || []; } },
+    { key: 'apps', label: 'التطبيقات', src: function () { return D.apps || []; } },
+    { key: 'archive', label: 'الأرشيف', src: function () { return D.archive || []; } },
+    { key: 'courses', label: 'الكورسات', src: function () { return D.courses || []; } },
+    { key: 'tasks', label: 'المهام', src: function () { return (D.tasksOpen || []).concat(D.tasksDone || []); } }
+  ];
+  function objText(o) {
+    var out = [];
+    ['name', 'title', 'label', 'detail', 'desc', 'note', 'why', 'src', 'type', 'status', 'date'].forEach(function (k) {
+      if (typeof o[k] === 'string') out.push(o[k]);
+    });
+    return out.join(' ');
+  }
+  function objTitle(o) {
+    return o.name || o.title || o.label || 'بدون اسم';
+  }
+  function objSub(o) {
+    return o.detail || o.src || o.type || o.status || o.date || '';
+  }
+  function runSearch(q) {
+    var s = String(q || '').trim().toLowerCase();
+    if (!s) return [];
+    var groups = [];
+    SEARCH_GROUPS.forEach(function (g) {
+      var hits = g.src().filter(function (o) { return objText(o).toLowerCase().indexOf(s) > -1; });
+      if (hits.length) groups.push({ label: g.label, hits: hits.slice(0, 6), total: hits.length });
+    });
+    return groups;
+  }
+  function renderSearch() {
+    var q = hubQuery;
+    var groups = runSearch(q);
+    var body;
+    if (!q.trim()) {
+      body = '<div class="empty empty-art"><span class="empty-icon">🔎</span>' +
+        '<p class="empty-title">دوّر على أي حاجة</p>' +
+        '<p class="empty-sub">قناة، تطبيق، بوست في الأرشيف، كورس، أو مهمة — كله من مكان واحد.</p></div>';
+    } else if (!groups.length) {
+      body = '<div class="empty empty-art"><span class="empty-icon">🤷</span>' +
+        '<p class="empty-title">مفيش نتايج لـ«' + esc(q) + '»</p>' +
+        '<p class="empty-sub">جرّب كلمة أقصر أو اسم تاني.</p></div>';
+    } else {
+      body = groups.map(function (g) {
+        return '<section class="group"><h2 class="group-title">' + esc(g.label) +
+          '<span class="count">' + ar(g.total) + '</span></h2><div class="cards">' +
+          g.hits.map(function (o) {
+            var href = o.href || o.url || '';
+            var ext = /^https?:/i.test(href);
+            return '<a class="item" href="' + esc(href || '#') + '"' + (ext ? ' data-external data-title="' + esc(objTitle(o)) + '" target="_blank" rel="noreferrer"' : '') + '>' +
+              '<span class="item-body"><span class="item-name">' + esc(objTitle(o)) + '</span>' +
+              (objSub(o) ? '<span class="item-detail">' + esc(objSub(o)) + '</span>' : '') + '</span>' +
+              '<span class="item-arrow">' + (ext ? '↗' : '›') + '</span></a>';
+          }).join('') + '</div></section>';
+      }).join('');
+    }
+    view.innerHTML = (q.trim()
+      ? '<p class="search-label">نتايج البحث عن «' + esc(q.trim()) + '»</p>'
+      : '<p class="search-label">اكتب في الصندوق فوق عشان تدوّر</p>') + body;
+  }
+
+  /* ---------- أحداث v2.1 ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#fabAdd')) { openAdd('expense'); return; }
+    if (t.closest('#emptyAdd')) { openAdd('expense'); return; }
+    if (t.closest('#addClose')) { closeAdd(); return; }
+    if (t.closest('#addSave')) { saveAdd(); return; }
+    var seg = t.closest('[data-add]');
+    if (seg) { openAdd(seg.getAttribute('data-add')); return; }
+    var cat = t.closest('[data-acat]');
+    if (cat) {
+      var all = document.querySelectorAll('#aCats .chip');
+      for (var i = 0; i < all.length; i++) all[i].setAttribute('aria-pressed', 'false');
+      cat.setAttribute('aria-pressed', 'true');
+      return;
+    }
+    var invBtn = t.closest('#addInvest');
+    if (invBtn) { openInvestEditor(null); return; }
+    var ed = t.closest('[data-edit="invest"]');
+    if (ed) { openInvestEditor(parseInt(ed.getAttribute('data-idx'), 10) || 0); return; }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.id === 'hubSearch') {
+      hubQuery = String(t.value || '');
+      var pos = t.selectionStart;
+      if (location.hash.indexOf('#/search') !== 0) location.hash = '#/search';
+      else { renderSearch(); }
+      var again = document.getElementById('hubSearch');
+      if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (er) {} }
+    }
+  });
+
   /* ---------- routing ---------- */
   var ROUTES = {
     channels: renderChannels, apps: renderApps, archive: renderArchive, upcoming: renderUpcoming, courses: renderCourses,
-    tasks: renderTasks,
+    tasks: renderTasks, search: renderSearch,
     settings: function () { view.innerHTML = ''; renderSettings(); },
     local: function () { view.innerHTML = ''; }
   };
@@ -1145,11 +1788,16 @@
     var lp = document.getElementById('localPane'), sp = document.getElementById('settingsPane');
     if (lp) lp.hidden = name !== 'local';
     if (sp) sp.hidden = name !== 'settings';
-    if (name === 'local') { renderDash(); checkBundle(); renderDiag(); }
-    var tabs = document.querySelectorAll('.tab');
+    if (name === 'local') { renderDash(); checkBundle(); renderDiag(); hydrateStores().then(function (ch) { if (ch || idbReady) renderDash(); }); }
+    var tabs = document.querySelectorAll('.topnav .tab');
+    var activeTab = null;
     for (var i = 0; i < tabs.length; i++) {
-      if (tabs[i].getAttribute('data-tab') === name) tabs[i].setAttribute('aria-current', 'page');
+      if (tabs[i].getAttribute('data-tab') === name) { tabs[i].setAttribute('aria-current', 'page'); activeTab = tabs[i]; }
       else tabs[i].removeAttribute('aria-current');
+    }
+    /* خلّي التاب النشط ظاهر في الشريط الأفقي */
+    if (activeTab && activeTab.scrollIntoView) {
+      try { activeTab.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
     }
     window.scrollTo(0, 0);
   }
@@ -1215,6 +1863,8 @@
 
   window.addEventListener('hashchange', route);
   route();
+  hydrateStores().then(function (changed) { if (changed) route(); });
+  hydrateStores().then(function () { fetchPrices(); });
   bindFilePick();
 
   /* ---------- القفل ---------- */
@@ -1374,6 +2024,7 @@
       if (hiddenAt && Date.now() - hiddenAt > IDLE_MS && lockEl.hidden) lockNow();
       hiddenAt = 0;
       if (lockEl.hidden) resetIdle();
+      hydrateStores().then(function () { if (state.tab === 'local') renderDash(); });
     });
     ['pointerdown', 'keydown'].forEach(function (ev) {
       document.addEventListener(ev, function () { if (lockEl.hidden) resetIdle(); }, { passive: true });

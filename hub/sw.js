@@ -1,4 +1,4 @@
-const CACHE = 'hub-shell-v7';
+const CACHE = 'hub-shell-v8';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './manifest.webmanifest', './icon.svg'];
 const LOCAL = [
   './local/index.html', './local/bundle.css', './local/bundle-f6b86df7.js',
