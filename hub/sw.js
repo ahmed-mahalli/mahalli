@@ -1,5 +1,5 @@
-const CACHE = 'hub-shell-v8';
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'hub-shell-v9';
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './manifest.webmanifest', './icon.svg', './quizzes.css', './quizzes.js', './quizzes-data.js'];
 const LOCAL = [
   './local/index.html', './local/bundle.css', './local/bundle-f6b86df7.js',
   './local/chunk-7F5J4RVK-5fb9793f.js', './local/chunk-7FGZIK5J-29aa3ba5.js',

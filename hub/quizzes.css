@@ -1,0 +1,238 @@
+/* ===== قسم «اختبارات ابني» — ستايل متسق مع الهب =====
+   أصل التصميم من تطبيق اختبارات أولى ابتدائي، والتوكنز هنا مربوطة بمتغيّرات الهب. */
+.g1q {
+  --ds-page: var(--bg);
+  --ds-raised: var(--card-2);
+  --ds-ink: var(--ink);
+  --ds-ink-2: var(--ink-2);
+  --ds-ink-3: var(--ink-3);
+  --ds-ink-4: var(--ink-3);
+  --ds-hairline: var(--line);
+  --ds-teal: var(--accent);
+  --ds-red: var(--danger);
+  --ds-success-wash: var(--accent-soft);
+  --ds-danger-wash: var(--danger-soft);
+  --ds-radius: var(--radius);
+  --ds-font-display: var(--font);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* مشترك */
+.g1q-top { display: flex; justify-content: flex-start; }
+.g1q-back { display: inline-flex; align-items: center; min-height: 44px; color: var(--ds-ink-2); text-decoration: none; font-size: 14px; }
+.g1q-back:hover { color: var(--ds-ink); text-decoration: underline; }
+.g1q-foot { margin: 14px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--ds-ink-3); }
+
+/* أزرار */
+.g1q-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 12px 18px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  font: inherit; font-weight: 600; font-size: 14px; text-decoration: none; cursor: pointer;
+  transition: filter var(--t), transform var(--t), border-color var(--t);
+}
+.g1q-btn:active { transform: scale(.99); }
+.g1q-btn.is-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+html[data-theme="dark"] .g1q-btn.is-primary { color: #06110f; }
+.g1q-btn.is-ghost { background: transparent; }
+.g1q-next { align-self: flex-start; margin-top: 2px; }
+
+/* شريط تقدّم */
+.g1q-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.g1q-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width 240ms ease; }
+.g1q-bar.is-small { height: 4px; }
+
+/* نجوم */
+.g1q-stars { display: inline-flex; gap: 2px; }
+.g1q-star { fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-linejoin: round; }
+.g1q-star.is-on { fill: var(--accent); stroke: var(--accent); }
+
+/* لوحة التقدّم */
+.g1q-dash {
+  display: flex; flex-direction: column; gap: 14px; padding: 16px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); box-shadow: var(--shadow-sm);
+}
+.g1q-dash-text { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; }
+.g1q-dash-label { margin: 0; font-size: 12px; letter-spacing: .04em; color: var(--ink-3); }
+.g1q-dash-value { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.4; color: var(--ink); letter-spacing: -.2px; }
+.g1q-dash-meta { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.g1q-dash .g1q-btn { align-self: flex-start; }
+
+/* بطاقات المواد */
+.g1q-subjects { display: grid; gap: 10px; }
+.g1q-subject {
+  display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
+  box-shadow: var(--shadow-sm); color: var(--ink); text-decoration: none;
+  transition: border-color var(--t), transform var(--t);
+}
+.g1q-subject:active { transform: scale(.995); border-color: var(--accent); }
+.g1q-tile { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; }
+.g1q-tile.is-teal { background: #e6f0ed; color: #3f6f63; }
+.g1q-tile.is-rose { background: #f8e8ea; color: #8d4a52; }
+.g1q-tile.is-sky { background: #e6eef5; color: #3c5d7a; }
+.g1q-tile.is-violet { background: #ece8f4; color: #55497a; }
+.g1q-tile.is-amber { background: #f7eede; color: #7d5a24; }
+.g1q-tile.is-olive { background: #ecefe1; color: #566230; }
+html[data-theme="dark"] .g1q-tile.is-teal { background: #12302c; color: #8fdccf; }
+html[data-theme="dark"] .g1q-tile.is-rose { background: #2f1d20; color: #f0aab2; }
+html[data-theme="dark"] .g1q-tile.is-sky { background: #16232e; color: #9fc4e4; }
+html[data-theme="dark"] .g1q-tile.is-violet { background: #221d2f; color: #bcabe4; }
+html[data-theme="dark"] .g1q-tile.is-amber { background: #2a2213; color: #e2b866; }
+html[data-theme="dark"] .g1q-tile.is-olive { background: #20251a; color: #c3cf9a; }
+.g1q-subject-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1 1 auto; }
+.g1q-subject-name { font-size: 16.5px; font-weight: 600; line-height: 1.5; }
+.g1q-subject-meta { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.g1q-subject-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.g1q-subject-progress { font-size: 12.5px; line-height: 1.6; color: var(--ink-3); }
+.g1q-subject-progress.is-done { color: var(--accent); font-weight: 600; }
+
+/* قايمة الاختبارات */
+.g1q-quizzes { display: grid; gap: 10px; }
+.g1q-quiz-link {
+  display: flex; gap: 12px; align-items: center; padding: 13px 15px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
+  box-shadow: var(--shadow-sm); color: var(--ink); text-decoration: none; transition: border-color var(--t);
+}
+.g1q-quiz-link:active { border-color: var(--accent); }
+.g1q-quiz-number {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 50%; background: var(--bg-soft);
+  font-size: 13.5px; font-weight: 600; color: var(--ink-2);
+}
+.g1q-quiz-body { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
+.g1q-quiz-title { font-size: 15.5px; font-weight: 600; line-height: 1.6; }
+.g1q-quiz-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.g1q-quiz-meta { font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+
+/* الاختبار */
+.g1q-progress { display: flex; gap: 6px; margin: 10px 0 16px; }
+.g1q-progress > span { flex: 1 1 0; height: 6px; border-radius: 3px; background: var(--line); transition: background 200ms ease; }
+.g1q-progress > span.is-done { background: var(--accent); }
+.g1q-progress > span.is-now { background: var(--ink-3); }
+.g1q-quiz { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.g1q-question { width: 100%; margin: 0; text-align: start; font-size: 20px; line-height: 1.75; font-weight: 600; color: var(--ink); }
+.g1q-question.is-eq { font-size: 28px; letter-spacing: .03em; }
+
+.g1q-options { display: grid; gap: 10px; }
+.g1q-option {
+  display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card);
+  color: var(--ink); font-family: inherit; font-size: 16.5px; line-height: 1.6; text-align: start;
+  cursor: pointer; transition: border-color 140ms ease, background 140ms ease;
+}
+.g1q-option-key {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line);
+  font-size: 13px; color: var(--ink-3);
+}
+.g1q-option-text { flex: 1 1 auto; min-width: 0; }
+.g1q-options.is-short { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+.g1q-options.is-short .g1q-option { flex-direction: column; gap: 6px; min-height: 92px; justify-content: center; text-align: center; }
+.g1q-options.is-short .g1q-option-text { font-size: 28px; font-weight: 600; line-height: 1.2; }
+.g1q-option:hover:enabled { border-color: var(--accent); }
+.g1q-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.g1q-option.is-right { border-color: var(--accent); background: var(--accent-soft); }
+.g1q-option.is-right .g1q-option-key { border-color: var(--accent); color: var(--accent); }
+.g1q-option.is-wrong { border-color: var(--danger); background: var(--danger-soft); }
+.g1q-option.is-wrong .g1q-option-key { border-color: var(--danger); color: var(--danger); }
+.g1q-option.is-dim { color: var(--ink-3); }
+.g1q-option:disabled { cursor: default; }
+
+.g1q-feedback { min-height: 0; }
+.g1q-note {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px;
+  border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--card-2);
+}
+.g1q-note.is-right { border-color: var(--accent); background: var(--accent-soft); }
+.g1q-note.is-wrong { border-color: var(--danger); background: var(--danger-soft); }
+.g1q-right, .g1q-wrong, .g1q-why { margin: 0; text-align: start; font-size: 14.5px; line-height: 1.7; }
+.g1q-right { color: var(--accent); font-weight: 700; }
+.g1q-wrong { color: var(--danger); font-weight: 700; }
+.g1q-answer { color: var(--accent); font-weight: 700; }
+.g1q-why { color: var(--ink-2); }
+
+/* توصيل الكلمة بالصورة */
+.g1q-match { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.g1q-match-col { display: grid; gap: 10px; align-content: start; }
+.g1q-word {
+  display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card);
+  color: var(--ink); font-family: inherit; font-size: 16.5px; font-weight: 600; line-height: 1.5;
+  cursor: pointer; transition: border-color 140ms ease, background 140ms ease;
+}
+.g1q-word:hover:enabled { border-color: var(--accent); }
+.g1q-word:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.g1q-word.is-picked { border-color: var(--accent); background: var(--accent-soft); }
+.g1q-word.is-matched { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.g1q-pic {
+  display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 4px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card);
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Android Emoji", "Twemoji Mozilla", sans-serif;
+  font-size: 34px; line-height: 1; cursor: pointer; transition: border-color 140ms ease, background 140ms ease;
+}
+.g1q-pic:hover:enabled { border-color: var(--accent); }
+.g1q-pic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.g1q-pic.is-matched { border-color: var(--accent); background: var(--accent-soft); opacity: .65; }
+.g1q-pic.is-flash { border-color: var(--danger); background: var(--danger-soft); }
+.g1q-word:disabled, .g1q-pic:disabled { cursor: default; }
+
+/* ترتيب الجمل */
+.g1q-order { display: grid; gap: 12px; }
+.g1q-order-built {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 68px; padding: 10px;
+  border: 1px dashed var(--ink-3); border-radius: var(--radius-sm); background: var(--card-2);
+}
+.g1q-order-hint { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-3); }
+.g1q-order-bank { display: flex; flex-wrap: wrap; gap: 8px; }
+.g1q-token {
+  min-height: 46px; padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--radius-pill);
+  background: var(--card); color: var(--ink); font-family: inherit; font-size: 16.5px; line-height: 1.5;
+  cursor: pointer; transition: border-color 140ms ease, background 140ms ease;
+}
+.g1q-token:hover:enabled { border-color: var(--accent); }
+.g1q-token:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.g1q-token.is-built { border-color: var(--accent); background: var(--accent-soft); }
+.g1q-token:disabled { cursor: default; }
+
+/* النتيجة */
+.g1q-result { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.g1q-ring { position: relative; flex: 0 0 auto; width: 120px; height: 120px; }
+.g1q-ring svg { width: 120px; height: 120px; }
+.g1q-ring-track { fill: none; stroke: var(--line); stroke-width: 10; }
+.g1q-ring-value { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dasharray 400ms ease; }
+.g1q-ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.g1q-ring-score { font-size: 23px; font-weight: 700; color: var(--ink); }
+.g1q-ring-of { font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.g1q-ring-pct { font-size: 12px; color: var(--ink-3); }
+.g1q-result-text { display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px; min-width: 0; }
+.g1q-verdict { margin: 0; text-align: start; font-size: 16.5px; line-height: 1.7; color: var(--ink); }
+.g1q-record { margin: 0; text-align: start; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+
+.g1q-review-wrap { margin-top: 18px; }
+.g1q-review-title { font-size: 15px; margin: 0 0 4px; }
+.g1q-review { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.g1q-review li { display: flex; flex-direction: column; gap: 3px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.g1q-review li:last-child { border-bottom: 0; }
+.g1q-review-question { font-size: 14.5px; line-height: 1.7; color: var(--ink); }
+.g1q-review-answer { font-size: 14.5px; line-height: 1.7; font-weight: 700; color: var(--accent); }
+.g1q-review-why { font-size: 12.5px; line-height: 1.7; color: var(--ink-2); }
+.g1q-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+
+@media (min-width: 560px) {
+  .g1q-dash { flex-direction: row; align-items: center; justify-content: space-between; gap: 20px; }
+  .g1q-dash .g1q-btn { align-self: center; }
+}
+@media (min-width: 768px) {
+  .g1q-subjects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g1q-quizzes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g1q-question { font-size: 22px; }
+  .g1q-question.is-eq { font-size: 32px; }
+  .g1q-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g1q-options.is-short { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+  .g1q-word, .g1q-pic { min-height: 70px; }
+  .g1q-pic { font-size: 40px; }
+}

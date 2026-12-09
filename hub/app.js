@@ -650,7 +650,7 @@
   /* ================= v2.0: الوضع الليلي ================= */
   var THEME_KEY = 'hub.theme.v1';
   var themeChoice = 'system';
-  var APP_VER_AR = '٢٫٣';
+  var APP_VER_AR = '٢٫٤';
   var CATS = { food: 'أكل وشرب', transport: 'مواصلات', home: 'بيت', bills: 'فواتير', health: 'صحة', education: 'تعليم', clothes: 'لبس', fun: 'ترفيه', other: 'أخرى' };
   var INV_TYPES = { stock: 'سهم', gold: 'ذهب', usd: 'دولار', land: 'أرض', fund: 'صندوق', other: 'أخرى' };
   var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -730,7 +730,7 @@
   }
   /* ===== مخزن محلّي الحقيقي: IndexedDB (mahalli-store/kv) والـlocalStorage مرآة =====
      محلّي بيقرا من IDB الأول، فلو الهَب كتب في localStorage بس التعديل ما يوصلش لمحلّي. */
-  var DATA_KEYS = ['masarifi.v1', 'madiniyat.v1', 'masarifi.inv.v1', 'startup.v1', 'products.v1', 'sales.v1', 'purchases.v1'];
+  var DATA_KEYS = ['masarifi.v1', 'madiniyat.v1', 'masarifi.inv.v1', 'startup.v1', 'products.v1', 'sales.v1', 'purchases.v1', 'g1q.best.v2', 'g1q.last.v1'];
   var idbCache = {}, idbReady = false;
   function idbGetOne(k) {
     return openIdb().then(function (db) {
@@ -1776,14 +1776,22 @@
   var ROUTES = {
     channels: renderChannels, apps: renderApps, archive: renderArchive, upcoming: renderUpcoming, courses: renderCourses,
     tasks: renderTasks, search: renderSearch,
+    quizzes: function (rest) {
+      view.innerHTML = '';
+      if (!window.QuizSection) { view.innerHTML = '<p class="empty">قسم الاختبارات مش محمّل.</p>'; return; }
+      window.QuizSection.render({ view: view, esc: esc, ar: ar, getStore: getStore, setStore: setStore }, rest || []);
+    },
     settings: function () { view.innerHTML = ''; renderSettings(); },
     local: function () { view.innerHTML = ''; }
   };
   function route() {
-    var name = (location.hash.replace('#/', '') || 'channels').split('?')[0];
+    var raw = location.hash.replace('#/', '') || 'channels';
+    var segs = raw.split('?')[0].split('/');
+    var name = segs[0] || 'channels';
+    var rest = segs.slice(1).filter(function (x) { return x; });
     if (!ROUTES[name]) name = 'channels';
     state.tab = name;
-    ROUTES[name]();
+    ROUTES[name](rest);
     document.body.classList.toggle('tab-sub', name !== 'channels');
     var lp = document.getElementById('localPane'), sp = document.getElementById('settingsPane');
     if (lp) lp.hidden = name !== 'local';

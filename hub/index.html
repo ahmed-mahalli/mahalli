@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="كل شغلنا">
 <link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./quizzes.css">
 </head>
 <body>
 <div id="lock" hidden>
@@ -65,6 +66,10 @@
   <a class="tab" href="#/tasks" data-tab="tasks">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 7h8M12 16h8"/></svg>
     <span>المهام</span>
+  </a>
+  <a class="tab" href="#/quizzes" data-tab="quizzes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5l4.4-1L18.6 9.3a2.1 2.1 0 00-3-3L5.4 16.5z"/><path d="M14.2 7.7l3 3"/></svg>
+    <span>اختبارات</span>
   </a>
   <a class="tab" href="#/local" data-tab="local">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 014 19z"/></svg>
@@ -134,13 +139,13 @@
 
     <section class="set-sec">
       <h2>عن التطبيق</h2>
-      <p class="hint">كل شغلنا في مكان واحد — نسخة <span id="verLabel">٢٫٣</span>.</p>
+      <p class="hint">كل شغلنا في مكان واحد — نسخة <span id="verLabel">٢٫٤</span>.</p>
     </section>
   </div>
 
   <footer class="foot">
     <p>كل اللينكات هنا اتفتحت واتأكدت النهاردة ٨ ديسمبر ٢٠٢٦.</p>
-    <p class="foot-ver" id="footVer">الإصدار ٢٫٣</p>
+    <p class="foot-ver" id="footVer">الإصدار ٢٫٤</p>
   </footer>
 </div>
 
@@ -186,6 +191,8 @@
 
 
 <script src="./data.js"></script>
+<script src="./quizzes-data.js"></script>
+<script src="./quizzes.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>
