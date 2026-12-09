@@ -172,11 +172,13 @@ html[data-theme="dark"] .g1q-tile.is-olive { background: #20251a; color: #c3cf9a
   display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 4px;
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card);
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Android Emoji", "Twemoji Mozilla", sans-serif;
-  font-size: 34px; line-height: 1; cursor: pointer; transition: border-color 140ms ease, background 140ms ease;
+  cursor: pointer; transition: border-color 140ms ease, background 140ms ease;
 }
 .g1q-pic:hover:enabled { border-color: var(--accent); }
 .g1q-pic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.g1q-pic.is-matched { border-color: var(--accent); background: var(--accent-soft); opacity: .65; }
+.g1q-pic svg { width: 34px; height: 34px; display: block; }
+.g1q-pic.is-matched { border-color: var(--accent); background: var(--accent-soft); }
+.g1q-pic.is-matched svg { opacity: .7; }
 .g1q-pic.is-flash { border-color: var(--danger); background: var(--danger-soft); }
 .g1q-word:disabled, .g1q-pic:disabled { cursor: default; }
 
@@ -234,5 +236,5 @@ html[data-theme="dark"] .g1q-tile.is-olive { background: #20251a; color: #c3cf9a
   .g1q-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g1q-options.is-short { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
   .g1q-word, .g1q-pic { min-height: 70px; }
-  .g1q-pic { font-size: 40px; }
+  .g1q-pic svg { width: 40px; height: 40px; }
 }

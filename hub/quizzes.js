@@ -71,6 +71,40 @@
     if (name === 'flask') return head + '<path d="M9 3h6M10 3v5.5L5.6 17a2 2 0 001.8 3h9.2a2 2 0 001.8-3L14 8.5V3"/><path d="M7.5 14.5h9"/>' + tail;
     return head + '<path d="M4 5.5A2.5 2.5 0 016.5 3H19v15H6.5A2.5 2.5 0 004 20.5z"/><path d="M4 18.5A2.5 2.5 0 016.5 16H19"/>' + tail;
   }
+
+  /* ===== صور SVG مرسومة جوه الهب (مش إيموجي، عشان متعتمدش على خط الجهاز) ===== */
+  var PICS = {
+    '☀️': '<circle cx="24" cy="24" r="9" fill="#F6B93B"/><g stroke="#F6B93B" stroke-width="3" stroke-linecap="round"><path d="M24 4v5M24 39v5M4 24h5M39 24h5M10 10l3.5 3.5M34.5 34.5L38 38M38 10l-3.5 3.5M13.5 34.5L10 38"/></g>',
+    '🌙': '<path fill-rule="evenodd" d="M24 4a20 20 0 100 40 20 20 0 000-40zM31 6a16 16 0 110 32 16 16 0 010-32z" fill="#F4D35E"/>',
+    '⭐': '<path d="M24 5l5.9 12 13.1 1.9-9.5 9.2 2.3 13-11.8-6.2-11.8 6.2 2.3-13L4 19l13.1-1.9z" fill="#F6C445"/>',
+    '🐱': '<circle cx="24" cy="28" r="14" fill="#D9A05B"/><path d="M12 18l-2-9 9 4zM36 18l2-9-9 4z" fill="#D9A05B"/><circle cx="19" cy="26" r="2.1" fill="#3B2B20"/><circle cx="29" cy="26" r="2.1" fill="#3B2B20"/><path d="M22 32q2 2 4 0" stroke="#3B2B20" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M7 28h6M35 28h6" stroke="#3B2B20" stroke-width="1.6" stroke-linecap="round"/>',
+    '🐶': '<circle cx="24" cy="27" r="13" fill="#B9855A"/><ellipse cx="9" cy="24" rx="5" ry="9" fill="#8C613C"/><ellipse cx="39" cy="24" rx="5" ry="9" fill="#8C613C"/><circle cx="19" cy="25" r="2.1" fill="#2E2118"/><circle cx="29" cy="25" r="2.1" fill="#2E2118"/><ellipse cx="24" cy="33" rx="4" ry="3" fill="#2E2118"/>',
+    '🐟': '<ellipse cx="22" cy="24" rx="14" ry="9" fill="#4FA3D1"/><path d="M35 24l9-7v14z" fill="#3B87B4"/><circle cx="15" cy="22" r="1.9" fill="#0F2A3A"/>',
+    '🍎': '<path d="M24 14c-4-4-14-3-14 8s10 20 14 20 14-9 14-20-10-12-14-8z" fill="#D64545"/><path d="M24 14c0-4 2-7 5-8" stroke="#6B4A2A" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M25 12c4-5 10-4 10-4s-2 6-8 6z" fill="#4C9A4C"/>',
+    '🍌': '<path d="M10 14c2 14 12 24 26 24 3 0 4-3 2-5-10-2-18-10-21-20-1-3-7-2-7 1z" fill="#F2C14E"/><path d="M13 16c3 12 11 19 22 21" stroke="#D9A227" stroke-width="2" fill="none" stroke-linecap="round"/>',
+    '🍇': '<g fill="#8E44AD"><circle cx="24" cy="16" r="5.2"/><circle cx="17" cy="22" r="5.2"/><circle cx="31" cy="22" r="5.2"/><circle cx="21" cy="29" r="5.2"/><circle cx="27" cy="29" r="5.2"/><circle cx="24" cy="36" r="5.2"/></g><path d="M24 11V5" stroke="#5B7B3A" stroke-width="2.5" stroke-linecap="round"/>',
+    '📗': '<path d="M10 8h20a4 4 0 014 4v28H14a4 4 0 01-4-4z" fill="#3E8E5A"/><path d="M14 8v32" stroke="#2F6B44" stroke-width="3"/><path d="M20 16h10M20 22h10" stroke="#CFE9D8" stroke-width="2.5" stroke-linecap="round"/>',
+    '✏️': '<path d="M10 38l3-9 20-20 6 6-20 20z" fill="#F2C14E"/><path d="M10 38l3-9 4 4z" fill="#3B2B20"/><path d="M33 9l6 6" stroke="#C9973B" stroke-width="2.5"/><path d="M36 6l6 6-3 3-6-6z" fill="#E27D60"/>',
+    '🌳': '<rect x="21" y="26" width="6" height="16" rx="2" fill="#8C613C"/><circle cx="24" cy="19" r="12" fill="#4C9A4C"/><circle cx="14" cy="25" r="8" fill="#3E8E5A"/><circle cx="34" cy="25" r="8" fill="#3E8E5A"/>',
+    '✂️': '<g stroke="#8A9995" stroke-width="3" fill="none" stroke-linecap="round"><path d="M14 8l16 24M34 8L18 32"/></g><circle cx="13" cy="37" r="4.5" stroke="#D64545" stroke-width="3" fill="none"/><circle cx="35" cy="37" r="4.5" stroke="#D64545" stroke-width="3" fill="none"/>',
+    '🏠': '<path d="M24 8l16 14H8z" fill="#C0504D"/><rect x="12" y="22" width="24" height="18" rx="2" fill="#E8C39E"/><rect x="20" y="29" width="8" height="11" rx="1" fill="#8C613C"/>',
+    '🚗': '<path d="M9 29v-5l5-8h20l5 8v5z" fill="#4A7EBB"/><rect x="7" y="26" width="34" height="7" rx="3" fill="#3B6FA8"/><circle cx="15" cy="34" r="4.6" fill="#2E3440"/><circle cx="33" cy="34" r="4.6" fill="#2E3440"/><path d="M17 17h14l3 5H14z" fill="#BFD7EE"/>',
+    '🎒': '<rect x="11" y="15" width="26" height="25" rx="6" fill="#7A5C9E"/><path d="M17 16a7 7 0 0114 0" stroke="#5C4477" stroke-width="3" fill="none"/><rect x="16" y="26" width="16" height="9" rx="3" fill="#9B7FBC"/>',
+    '🌱': '<path d="M24 40V22" stroke="#4C9A4C" stroke-width="3" stroke-linecap="round"/><path d="M24 25c-8 0-12-4-12-10 8 0 12 4 12 10z" fill="#6BBF59"/><path d="M24 22c8 0 12-4 12-10-8 0-12 4-12 10z" fill="#4C9A4C"/>',
+    '💧': '<path d="M24 6c7 9 12 15 12 21a12 12 0 01-24 0c0-6 5-12 12-21z" fill="#4FA3D1"/>',
+    '🐦': '<ellipse cx="21" cy="27" rx="13" ry="10" fill="#4A7EBB"/><circle cx="32" cy="18" r="7" fill="#5E96D1"/><path d="M39 17l7 3-7 3z" fill="#F2C14E"/><circle cx="34" cy="16" r="1.6" fill="#12232E"/><path d="M9 26l-6-4 6-1z" fill="#3B87B4"/>',
+    '🌸': '<g fill="#E88BB0"><circle cx="24" cy="12" r="6"/><circle cx="35" cy="19" r="6"/><circle cx="31" cy="32" r="6"/><circle cx="17" cy="32" r="6"/><circle cx="13" cy="19" r="6"/></g><circle cx="24" cy="23" r="5" fill="#F6C445"/>',
+    '🍃': '<path d="M38 10c0 16-10 26-24 26-2 0-4-1-4-3 0-14 10-23 24-23z" fill="#6BBF59"/><path d="M11 35c6-10 14-16 24-20" stroke="#3E8E5A" stroke-width="2" fill="none"/>',
+    '👀': '<ellipse cx="17" cy="24" rx="8" ry="9" fill="#fff" stroke="#2E3440" stroke-width="2"/><ellipse cx="31" cy="24" rx="8" ry="9" fill="#fff" stroke="#2E3440" stroke-width="2"/><circle cx="17" cy="24" r="4" fill="#2E3440"/><circle cx="31" cy="24" r="4" fill="#2E3440"/>',
+    '👂': '<path d="M31 9c-9-3-16 4-16 13 0 9 6 17 6 17" stroke="#D9A05B" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M26 16c-4-1-6 2-6 6 0 4 3 7 3 10" stroke="#B9855A" stroke-width="3" fill="none" stroke-linecap="round"/>',
+    '👃': '<path d="M24 5v19c0 5-4 8-9 9-4 1-4 6 1 6h16c5 0 5-5 1-6-5-1-9-4-9-9z" fill="#D9A05B"/>'
+  };
+  try { window.G1QPICS = PICS; } catch (e) {}
+  function picSvg(key) {
+    var body = PICS[key];
+    if (!body) body = '<circle cx="24" cy="24" r="17" fill="none" stroke="#8A9995" stroke-width="2.5"/><text x="24" y="31" text-anchor="middle" font-size="20" font-weight="700" fill="#8A9995">؟</text>';
+    return '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">' + body + '</svg>';
+  }
   function shuffledIdx(n, seed) {
     var out = [], i;
     for (i = 0; i < n; i += 1) out.push(i);
@@ -83,7 +117,7 @@
     return out;
   }
   function answerLabel(q) {
-    if (q.kind === 'match') return (q.pairs || []).map(function (p) { return p.word + ' ' + p.icon; }).join(' · ');
+    if (q.kind === 'match') return (q.pairs || []).map(function (p) { return p.word; }).join(' · ');
     if (q.kind === 'order') return (q.solution || []).join(' ');
     var opts = q.options || [];
     return opts[q.answer == null ? -1 : q.answer] || '';
@@ -141,7 +175,7 @@
             '<p class="g1q-dash-label">' + (started ? 'تقدّمه حتى الآن' : 'ابدأ أول اختبار') + '</p>' +
             '<p class="g1q-dash-value">' + num(done) + ' من ' + num(total) + ' اختبار</p>' +
             '<div class="g1q-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
-            '<p class="g1q-dash-meta">' + plural(stars, 'نجمة واحدة', 'نجوم', 'نجمة') + ' من ' + num(total * 3) + ' · التقدّم محفوظ على الجهاز ده</p>' +
+            '<p class="g1q-dash-meta">' + num(stars) + ' من ' + num(total * 3) + ' نجمة · التقدّم محفوظ على الجهاز ده</p>' +
           '</div>' +
           (next ? '<a class="g1q-btn is-primary" href="#/quizzes/quiz/' + esc(next.quiz.id) + '">' + (started ? 'أكمل من هنا' : 'ابدأ الآن') + '</a>' : '') +
         '</div>' +
@@ -282,7 +316,7 @@
         var on = S.matched.indexOf(pi) >= 0;
         html += '<button type="button" class="g1q-pic' + (on ? ' is-matched' : '') + (S.flash === pi ? ' is-flash' : '') + '"' +
           ' data-pi="' + pi + '" aria-label="' + esc(pair.alt || pair.word) + '"' + (S.solved || on ? ' disabled' : '') + '>' +
-          '<span aria-hidden="true">' + esc(pair.icon) + '</span></button>';
+          picSvg(pair.icon) + '</button>';
       });
       html += '</div></div>';
     }
