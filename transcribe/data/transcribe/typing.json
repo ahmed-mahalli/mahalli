@@ -1,0 +1,62 @@
+{
+ "version": 1,
+ "note": "السرعة بتتحسب WPM = (عدد الحروف الصح ÷ 5) ÷ الدقايق. الدقة بتتحسب على الحروف.",
+ "texts": [
+  {
+   "id": "ar-easy",
+   "lang": "ar",
+   "level": "سهل",
+   "title": "جملة واحدة",
+   "text": "الكتابة السريعة بتيجي من التمرين، مش من كتر الكلام."
+  },
+  {
+   "id": "ar-mid",
+   "lang": "ar",
+   "level": "متوسط",
+   "title": "فقرة قصيرة",
+   "text": "التفريغ الجيد بيحتاج سمع قوي وتركيز، وسرعة الكتابة بتزيد مع الوقت. لو غلطت، صحّح وأنت ماشي بدل ما تسيب الغلط للآخر."
+  },
+  {
+   "id": "ar-hard",
+   "lang": "ar",
+   "level": "صعب",
+   "title": "أرقام وعلامات ترقيم",
+   "text": "في يوم 12 مارس، اجتمع الفريق في القاهرة عشان يراجعوا 40 ملف تفريغ قبل التسليم. القرار كان إن كل ملف يتراجع مرتين: مرة للكلام، ومرة للأرقام والأسماء."
+  },
+  {
+   "id": "ar-extra",
+   "lang": "ar",
+   "level": "حوار",
+   "title": "حوار",
+   "text": "المتحدث: إمتى هنخلص الملف ده؟\nالمتحدثة: خلصت 8 دقايق من 20، وباقي شوية."
+  },
+  {
+   "id": "en-easy",
+   "lang": "en",
+   "level": "easy",
+   "title": "One sentence",
+   "text": "Good typing comes from steady practice, not from rushing."
+  },
+  {
+   "id": "en-mid",
+   "lang": "en",
+   "level": "medium",
+   "title": "Short paragraph",
+   "text": "Listen to the whole sentence before you start typing. If you lose your place, stop the audio, catch up, and keep going."
+  },
+  {
+   "id": "en-hard",
+   "lang": "en",
+   "level": "hard",
+   "title": "Numbers and punctuation",
+   "text": "On March 12, the team reviewed 40 transcripts before delivery. Each file was checked twice: once for meaning, and once for numbers, names, and punctuation."
+  },
+  {
+   "id": "en-extra",
+   "lang": "en",
+   "level": "dialogue",
+   "title": "Dialogue",
+   "text": "Speaker 1: How long will the new one take to arrive?\nSpeaker 2: About 3 days, and I'll send you the tracking number."
+  }
+ ]
+}

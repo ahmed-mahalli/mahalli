@@ -1,0 +1,11 @@
+{
+  "id": "tafreeg",
+  "title": "تفريغ",
+  "subtitle": "تدريب على التفريغ والكتابة",
+  "icon": "icons/icon-192.png",
+  "url": "index.html?embed=1",
+  "color": "#0e7c6b",
+  "tab": true,
+  "version": "1.0.0",
+  "offline": true
+}

@@ -1,0 +1,717 @@
+/* تفريغ — offline training PWA. No dependencies. */
+'use strict';
+(function () {
+  /* ---------------- tiny helpers ---------------- */
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  const round = (n) => Math.round(n);
+  const mmss = (t) => {
+    t = Math.max(0, Math.floor(t || 0));
+    const m = Math.floor(t / 60), s = t % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  };
+  const icon = (n, cls) => '<svg class="ic ' + (cls || '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
+
+  /* ---------------- storage ---------------- */
+  const LS_KEY = 'tafreeg.v1';
+  const defaultState = () => ({
+    v: 1, firstRun: true, sessions: 0, lastModule: 'clips', lastClip: null,
+    quiz: { best: 0, last: 0, runs: 0 },
+    typing: { bestWpm: 0, bestAcc: 0, runs: 0 },
+    clips: {}
+  });
+  let state = defaultState();
+  function load() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (p && p.v === 1) state = Object.assign(defaultState(), p);
+    } catch (e) { /* ignore */ }
+  }
+  function save() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
+
+  /* ---------------- text engine ---------------- */
+  const DIAC = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+  function normWord(w) {
+    return String(w).toLowerCase()
+      .replace(DIAC, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/\u0624/g, '\u0648')
+      .replace(/\u0626/g, '\u064A')
+      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+      .replace(/[^\p{L}\p{N}]/gu, '');
+  }
+  function tokens(text) {
+    const out = [];
+    String(text).split(/(\s+)/).forEach((p) => {
+      if (!p) return;
+      if (/^\s+$/.test(p)) { if (out.length && p.indexOf('\n') > -1) out[out.length - 1].nl = true; return; }
+      out.push({ raw: p, core: normWord(p), nl: false });
+    });
+    return out;
+  }
+  function lev(a, b) {
+    a = a || ''; b = b || '';
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    if (Math.abs(a.length - b.length) > 3 && a.length > 6) return 99;
+    let prev = new Array(b.length + 1);
+    for (let j = 0; j <= b.length; j++) prev[j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function align(refT, usrT) {
+    const n = refT.length, m = usrT.length;
+    const dp = [];
+    for (let i = 0; i <= n; i++) dp.push(new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i][j] = (refT[i].core === usrT[j].core)
+          ? dp[i + 1][j + 1] + 1
+          : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const ops = [];
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (refT[i].core === usrT[j].core) { ops.push({ t: 'ok', r: i, u: j }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ t: 'miss', r: i }); i++; }
+      else { ops.push({ t: 'extra', u: j }); j++; }
+    }
+    while (i < n) { ops.push({ t: 'miss', r: i }); i++; }
+    while (j < m) { ops.push({ t: 'extra', u: j }); j++; }
+    return ops;
+  }
+  function classify(refT, usrT, ops) {
+    const out = [];
+    let k = 0;
+    while (k < ops.length) {
+      const o = ops[k];
+      if (o.t === 'ok') { out.push(o); k++; continue; }
+      const run = [];
+      while (k < ops.length && ops[k].t !== 'ok') { run.push(ops[k]); k++; }
+      const miss = run.filter((x) => x.t === 'miss');
+      const extra = run.filter((x) => x.t === 'extra');
+      const pairs = Math.min(miss.length, extra.length);
+      for (let q = 0; q < pairs; q++) {
+        const r = miss[q].r, u = extra[q].u;
+        const d = lev(refT[r].core, usrT[u].core);
+        out.push({ t: d <= 2 && refT[r].core.length > 2 ? 'spell' : 'wrong', r: r, u: u });
+      }
+      for (let q = pairs; q < miss.length; q++) out.push({ t: 'miss', r: miss[q].r });
+      for (let q = pairs; q < extra.length; q++) out.push({ t: 'extra', u: extra[q].u });
+    }
+    return out;
+  }
+  function scoreTranscription(ref, user) {
+    const refT = tokens(ref), usrT = tokens(user);
+    const ops = classify(refT, usrT, align(refT, usrT));
+    const c = { ok: 0, miss: 0, extra: 0, spell: 0, wrong: 0 };
+    ops.forEach((o) => { c[o.t] = (c[o.t] || 0) + 1; });
+    const denom = Math.max(refT.length, usrT.length) || 1;
+    const acc = clamp(Math.round((c.ok / denom) * 100), 0, 100);
+    return { ops: ops, refT: refT, usrT: usrT, counts: c, acc: acc, refWords: refT.length, userWords: usrT.length };
+  }
+
+  /* ---------------- data ---------------- */
+  const DATA = { app: null, rules: null, typing: null, clips: null };
+  async function getJSON(p) {
+    const r = await fetch(p, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('fetch failed ' + p);
+    return r.json();
+  }
+  async function loadData() {
+    const [app, rules, typing, clips] = await Promise.all([
+      getJSON('data/app.json'),
+      getJSON('data/transcribe/rules.json'),
+      getJSON('data/transcribe/typing.json'),
+      getJSON('data/transcribe/clips.json')
+    ]);
+    DATA.app = app; DATA.rules = rules; DATA.typing = typing; DATA.clips = clips.clips;
+  }
+
+  /* ---------------- toast ---------------- */
+  let toastT = 0;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  /* ---------------- audio ---------------- */
+  const audio = new Audio();
+  audio.preload = 'metadata';
+  const RATES = [0.75, 1, 1.25];
+  let rateIdx = 1;
+  let playerBound = false;
+  function applyRate() { audio.playbackRate = RATES[rateIdx]; }
+
+  /* ---------------- router ---------------- */
+  let currentRoute = [];
+  function go(h) { if (location.hash === h) render(); else location.hash = h; }
+  function parse() {
+    const h = (location.hash || '#/home').replace(/^#\/?/, '');
+    return h.split('/').filter(Boolean);
+  }
+  function setTab(name) {
+    $$('.tab').forEach((a) => {
+      const on = a.getAttribute('data-tab') === name;
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+  function setTitle(t, back) {
+    $('#topTitle').textContent = t;
+    $('#backBtn').hidden = !back;
+  }
+
+  const VIEWS = {};
+
+  function render() {
+    if (!DATA.app) return;
+    audio.pause();
+    const seg = parse();
+    currentRoute = seg;
+    const head = seg[0] || 'home';
+    let key = head;
+    if (head === 'train') key = seg[1] === 'quiz' ? 'quiz' : seg[1] === 'clip' ? 'clip' : 'train';
+    const fn = VIEWS[key];
+    const box = $('#view');
+    if (!fn) { go('#/home'); return; }
+    box.innerHTML = '';
+    fn(seg, box);
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------- home ---------------- */
+  VIEWS.home = function () {
+    setTab('home');
+    setTitle('تفريغ', false);
+    const clips = DATA.clips || [];
+    const doneCount = clips.filter((c) => state.clips[c.id]).length;
+    const bestAcc = Math.max.apply(null, [0].concat(clips.map((c) => (state.clips[c.id] ? state.clips[c.id].acc : 0))));
+    const next = clips.filter((c) => !state.clips[c.id])[0] || clips[0];
+    const tracks = DATA.app.tracks.map((t) => {
+      const soon = t.status !== 'open';
+      return '<button class="track" type="button" data-track="' + esc(t.id) + '" data-status="' + esc(t.status) + '">' +
+        '<span class="track-ic">' + icon(t.icon || 'mic') + '</span>' +
+        '<span class="track-body"><h3>' + esc(t.title) + (soon ? ' <span class="chip chip-soon">قريبًا</span>' : ' <span class="chip">مفتوح</span>') + '</h3>' +
+        '<p>' + esc(t.desc) + '</p></span>' +
+        '<span class="track-go">' + (soon ? icon('lock') : icon('play', 'ic-fill')) + '</span></button>';
+    }).join('');
+    $('#view').innerHTML =
+      '<section class="hero">' +
+      '<h1>' + esc(DATA.app.app.name) + '</h1>' +
+      '<p>' + esc(DATA.app.app.tagline) + '</p>' +
+      '<button class="btn btn-primary btn-lg" id="startTraining" type="button">' + icon('play') + ' ابدأ التدريب</button>' +
+      '<div class="hero-meta"><span><b>' + clips.length + '</b> مقطع</span><span><b>' + DATA.rules.rules.length + '</b> قواعد</span><span><b>' + DATA.rules.quiz.length + '</b> سؤال</span></div>' +
+      '</section>' +
+      '<div class="stats">' +
+      '<div class="stat"><b>' + doneCount + '/' + clips.length + '</b><span>مقاطع خلصتها</span></div>' +
+      '<div class="stat"><b>' + bestAcc + '%</b><span>أفضل دقة</span></div>' +
+      '<div class="stat"><b>' + (state.typing.bestWpm || 0) + '</b><span>أفضل سرعة</span></div>' +
+      '</div>' +
+      '<div class="sect-head"><h2>المسارات</h2></div>' + tracks +
+      '<p class="tiny" style="margin-top:14px">' + esc(DATA.app.app.note) + '</p>';
+
+    $('#startTraining').addEventListener('click', () => go(next ? '#/train/clip/' + next.id : '#/train/clips'));
+    $$('.track').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-track');
+      if (b.getAttribute('data-status') !== 'open') { toast('المسار ده جاي في التحديث اللي بعده'); return; }
+      go('#/train/clips');
+    }));
+  };
+
+  /* ---------------- train (transcribe track) ---------------- */
+  VIEWS.train = function (seg) {
+    setTab('train');
+    const sub = seg[1] || state.lastModule || 'clips';
+    state.lastModule = sub; save();
+    const titles = { rules: 'القواعد السبع', typing: 'تدريب الكتابة', clips: 'مقاطع التفريغ', quiz: 'اختبر نفسك' };
+    setTitle(titles[sub] || 'التفريغ', true);
+    const tabs = [['rules', 'القواعد', 'book'], ['typing', 'الكتابة', 'keyboard'], ['clips', 'التفريغ', 'headphones']];
+    const nav = '<div class="chips">' + tabs.map((t) =>
+      '<a class="chip-btn" href="#/train/' + t[0] + '"' + (sub === t[0] ? ' aria-pressed="true"' : '') + '>' + icon(t[2]) + ' ' + t[1] + '</a>').join('') + '</div>';
+    const view = $('#view');
+    view.innerHTML = nav + '<div id="sub"></div>';
+    const host = $('#sub');
+    if (sub === 'rules') renderRules(host);
+    else if (sub === 'typing') renderTyping(host);
+    else renderClips(host);
+  };
+
+  function renderRules(host) {
+    const R = DATA.rules;
+    const best = state.quiz.best;
+    host.innerHTML =
+      '<div class="card"><h2>القواعد السبع</h2><p>' + esc(R.intro) + '</p>' +
+      '<div class="row-even"><button class="btn btn-primary" id="quizBtn" type="button">اختبر نفسك</button></div>' +
+      '<p class="tiny" style="margin:8px 0 0">' + R.quiz.length + ' سؤال على القواعد السبع</p>' +
+      (best ? '<p class="tiny" style="margin:10px 0 0">أفضل نتيجة: <b>' + best + '/' + R.quiz.length + '</b></p>' : '') +
+      '</div>' +
+      R.rules.map((r) =>
+        '<details class="rule"><summary><span class="rule-num">' + r.id + '</span><span>' + esc(r.title) + '</span></summary>' +
+        '<div class="rule-body"><p>' + esc(r.body) + '</p>' +
+        '<span class="ex ex-bad"><b>غلط</b>' + esc(r.bad) + '</span>' +
+        '<span class="ex ex-good"><b>صح</b>' + esc(r.good) + '</span></div></details>').join('');
+    $('#quizBtn').addEventListener('click', () => go('#/train/quiz'));
+  }
+
+  /* ---------------- quiz ---------------- */
+  VIEWS.quiz = function () {
+    setTab('train');
+    setTitle('اختبر نفسك', true);
+    const Q = DATA.rules.quiz;
+    let idx = 0, right = 0, answered = false;
+    const host = $('#view');
+
+    function draw() {
+      const q = Q[idx];
+      host.innerHTML =
+        '<div class="progress-line"><i style="width:' + round(((idx + 1) / Q.length) * 100) + '%"></i></div>' +
+        '<p class="tiny">سؤال ' + (idx + 1) + ' من ' + Q.length + ' · صح ' + right + '</p>' +
+        '<div class="quiz-q">' + esc(q.q) + '</div>' +
+        '<div id="opts">' + q.options.map((o, i) => '<button class="opt" type="button" data-i="' + i + '">' + esc(o) + '</button>').join('') + '</div>' +
+        '<div id="after"></div>';
+      answered = false;
+      $$('#opts .opt').forEach((b) => b.addEventListener('click', () => pick(Number(b.getAttribute('data-i')))));
+    }
+    function pick(i) {
+      if (answered) return;
+      answered = true;
+      const q = Q[idx];
+      const ok = i === q.answer;
+      if (ok) right++;
+      $$('#opts .opt').forEach((b) => {
+        const bi = Number(b.getAttribute('data-i'));
+        b.disabled = true;
+        if (bi === q.answer) b.setAttribute('data-state', 'right');
+        else if (bi === i) b.setAttribute('data-state', 'wrong');
+      });
+      $('#after').innerHTML =
+        '<div class="explain" data-kind="' + (ok ? 'ok' : 'wrong') + '"><b>' + (ok ? 'صح' : 'غلط') + '.</b> ' + esc(q.explain) + '</div>' +
+        '<button class="btn btn-primary" id="nextQ" type="button">' + (idx === Q.length - 1 ? 'شوف النتيجة' : 'السؤال اللي بعده') + '</button>';
+      $('#nextQ').addEventListener('click', () => {
+        if (idx === Q.length - 1) finish(); else { idx++; draw(); }
+      });
+    }
+    function finish() {
+      state.quiz.runs++;
+      state.quiz.last = right;
+      if (right > state.quiz.best) state.quiz.best = right;
+      state.sessions++;
+      save();
+      const pct = round((right / Q.length) * 100);
+      host.innerHTML =
+        '<div class="card center"><div class="acc-ring" style="--p:' + pct + '%"><b>' + right + '/' + Q.length + '</b><span>' + pct + '%</span></div>' +
+        '<h2>' + (pct >= 85 ? 'ممتاز' : pct >= 60 ? 'كويس، محتاج مراجعة' : 'راجع القواعد تاني') + '</h2>' +
+        '<p class="tiny">أفضل نتيجة ليك: ' + state.quiz.best + '/' + Q.length + '</p></div>' +
+        '<div class="row-even"><button class="btn btn-ghost" id="againQ" type="button">أعد الاختبار</button>' +
+        '<button class="btn btn-primary" id="toRules" type="button">ارجع للقواعد</button></div>';
+      $('#againQ').addEventListener('click', () => go('#/train/quiz'));
+      $('#toRules').addEventListener('click', () => go('#/train/rules'));
+    }
+    draw();
+  };
+
+  /* ---------------- typing ---------------- */
+  function renderTyping(host) {
+    const list = DATA.typing.texts;
+    const saved = state.typing.lastTextId;
+    let cur = list.filter((t) => t.id === saved)[0] || list[0];
+    let lang = cur.lang;
+    let startTs = 0, timer = 0, finished = false;
+
+    function draw() {
+      startTs = 0; finished = false;
+      clearInterval(timer);
+      const levels = list.filter((t) => t.lang === lang);
+      if (levels.indexOf(cur) === -1) cur = levels[0];
+      host.innerHTML =
+        '<div class="chips">' + [['ar', 'عربي'], ['en', 'English']].map((l) =>
+          '<button class="chip-btn' + (l[0] === 'en' ? ' chip-en' : '') + '" type="button" data-lang="' + l[0] + '"' + (lang === l[0] ? ' aria-pressed="true"' : '') + '>' + l[1] + '</button>').join('') +
+        '</div>' +
+        '<div class="chips">' + levels.map((t) =>
+          '<button class="chip-btn" type="button" data-id="' + t.id + '"' + (t.id === cur.id ? ' aria-pressed="true"' : '') + '>' + esc(t.level) + '</button>').join('') +
+        '</div>' +
+        '<div class="target" id="target" ' + (cur.lang === 'en' ? 'dir="ltr"' : '') + '></div>' +
+        '<textarea class="ta" id="ta" ' + (cur.lang === 'en' ? 'dir="ltr" lang="en"' : 'dir="rtl" lang="ar"') + ' placeholder="اكتب هنا اللي شايفه فوق…" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>' +
+        '<div class="meter"><div><b id="mWpm">0</b><span>كلمة/دقيقة</span></div><div><b id="mAcc">100%</b><span>دقة</span></div><div><b id="mTime">0:00</b><span>وقت</span></div></div>' +
+        '<div class="row-even"><button class="btn btn-ghost" id="resetT" type="button">' + icon('replay') + ' إعادة</button>' +
+        '<button class="btn btn-primary" id="doneT" type="button">' + icon('check') + ' خلّصت</button></div>' +
+        '<div id="tResult"></div>';
+      paint();
+      const ta = $('#ta');
+      ta.addEventListener('input', onInput);
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(); } });
+      $('#resetT').addEventListener('click', () => { draw(); $('#ta').focus(); });
+      $('#doneT').addEventListener('click', finish);
+      $$('.chip-btn').forEach((b) => b.addEventListener('click', () => {
+        const l = b.getAttribute('data-lang');
+        const id = b.getAttribute('data-id');
+        if (l) { lang = l; cur = list.filter((t) => t.lang === l)[0]; }
+        if (id) cur = list.filter((t) => t.id === id)[0];
+        state.typing.lastTextId = cur.id; save(); draw();
+      }));
+    }
+    function stats() {
+      const typed = $('#ta').value;
+      const slice = cur.text.slice(0, typed.length);
+      const wrong = lev(typed, slice);
+      const correct = Math.max(0, typed.length - wrong);
+      const mins = startTs ? (Date.now() - startTs) / 60000 : 0;
+      const wpm = mins > 0.02 ? Math.round((correct / 5) / mins) : 0;
+      const acc = typed.length ? Math.round((correct / typed.length) * 100) : 100;
+      return { typed: typed, wpm: wpm, acc: clamp(acc, 0, 100), mins: mins };
+    }
+    function paint() {
+      const typed = $('#ta').value;
+      const tgt = cur.text;
+      let html = '';
+      for (let i = 0; i < tgt.length; i++) {
+        const ch = tgt[i] === '\n' ? '⏎\n' : esc(tgt[i]);
+        if (i < typed.length) html += '<span class="' + (typed[i] === tgt[i] ? 'done' : 'miss') + '">' + ch + '</span>';
+        else if (i === typed.length) html += '<span class="now">' + ch + '</span>';
+        else html += '<span class="todo">' + ch + '</span>';
+      }
+      $('#target').innerHTML = html;
+    }
+    function onInput() {
+      if (finished) return;
+      if (!startTs) { startTs = Date.now(); timer = setInterval(tick, 500); }
+      paint();
+      const s = stats();
+      $('#mWpm').textContent = s.wpm;
+      $('#mAcc').textContent = s.acc + '%';
+      if (s.typed.length >= cur.text.length) finish();
+    }
+    function tick() {
+      if (finished) return;
+      const s = stats();
+      $('#mTime').textContent = mmss(s.mins * 60);
+      $('#mWpm').textContent = s.wpm;
+      $('#mAcc').textContent = s.acc + '%';
+    }
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearInterval(timer);
+      const s = stats();
+      const secs = Math.max(1, Math.round(s.mins * 60));
+      state.typing.runs++;
+      state.sessions++;
+      state.typing.bestWpm = Math.max(state.typing.bestWpm, s.wpm);
+      state.typing.bestAcc = Math.max(state.typing.bestAcc, s.acc);
+      save();
+      $('#tResult').innerHTML =
+        '<div class="card" style="margin-top:16px"><div class="acc-ring" style="--p:' + s.acc + '%"><b>' + s.acc + '%</b><span>دقة</span></div>' +
+        '<div class="counts"><div class="count"><b>' + s.wpm + '</b><span>WPM</span></div>' +
+        '<div class="count"><b>' + mmss(secs) + '</b><span>الوقت</span></div>' +
+        '<div class="count"><b>' + s.typed.length + '</b><span>حرف</span></div>' +
+        '<div class="count"><b>' + state.typing.bestWpm + '</b><span>أفضل سرعة</span></div></div>' +
+        '<div class="row-even"><button class="btn btn-ghost" id="shareT" type="button">' + icon('share') + ' شارك النتيجة</button>' +
+        '<button class="btn btn-primary" id="againT" type="button">أعد النص</button></div></div>';
+      $('#againT').addEventListener('click', () => { draw(); $('#ta').focus(); });
+      $('#shareT').addEventListener('click', () => shareCard({
+        kind: 'typing', acc: s.acc, wpm: s.wpm, secs: secs, title: cur.title
+      }));
+      $('#tResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    draw();
+  }
+
+  /* ---------------- clips list ---------------- */
+  function renderClips(host) {
+    let filter = 'all';
+    const clips = DATA.clips;
+    function draw() {
+      const shown = clips.filter((c) => filter === 'all' || c.lang === filter);
+      const doneCount = clips.filter((c) => state.clips[c.id]).length;
+      host.innerHTML =
+        '<div class="chips">' +
+        [['all', 'الكل'], ['ar', 'عربي'], ['en', 'English']].map((f) =>
+          '<button class="chip-btn' + (f[0] === 'en' ? ' chip-en' : '') + '" type="button" data-f="' + f[0] + '"' + (filter === f[0] ? ' aria-pressed="true"' : '') + '>' + f[1] + '</button>').join('') +
+        '</div>' +
+        '<p class="tiny" style="margin-bottom:12px">' + doneCount + ' من ' + clips.length + ' مقطع خلصتهم. الصوت مُصنَّع للتدريب، ومش متسجل من ناس حقيقية.</p>' +
+        shown.map((c) => {
+          const rec = state.clips[c.id];
+          return '<button class="clip" type="button" data-id="' + esc(c.id) + '">' +
+            '<span class="clip-ic">' + icon(c.lang === 'en' ? 'keyboard' : 'headphones') + '</span>' +
+            '<span class="clip-body"><b>' + esc(c.title) + '</b><span>' + esc(c.voiceLabel) + ' · ' + c.dur + ' ث</span></span>' +
+            '<span class="clip-badge' + (rec ? '' : ' none') + '">' + (rec ? rec.acc + '%' : 'جديد') + '</span></button>';
+        }).join('');
+      $$('.chip-btn').forEach((b) => b.addEventListener('click', () => { filter = b.getAttribute('data-f'); draw(); }));
+      $$('.clip').forEach((b) => b.addEventListener('click', () => go('#/train/clip/' + b.getAttribute('data-id'))));
+    }
+    draw();
+  }
+
+  /* ---------------- clip practice ---------------- */
+  VIEWS.clip = function (seg) {
+    setTab('train');
+    const id = seg[2];
+    const clip = DATA.clips.filter((c) => c.id === id)[0];
+    const host = $('#view');
+    if (!clip) { go('#/train/clips'); return; }
+    state.lastClip = clip.id; save();
+    setTitle(clip.title, true);
+    const isEn = clip.lang === 'en';
+
+    audio.src = clip.file;
+    audio.playbackRate = RATES[rateIdx];
+
+    host.innerHTML =
+      '<div class="player">' +
+      '<div class="player-top">' +
+      '<button class="play-btn" id="playBtn" type="button" aria-label="تشغيل">' + icon('play', 'ic-fill') + '</button>' +
+      '<div class="player-meta"' + (isEn ? ' dir="ltr" style="text-align:left"' : '') + '><b>' + esc(clip.title) + '</b><span>' + esc(clip.voiceLabel) + ' · ' + clip.dur + (isEn ? ' sec' : ' ث') + '</span></div>' +
+      '<button class="icon-btn" id="rateBtn" type="button" aria-label="السرعة" style="width:auto;padding:0 10px;font-weight:800;font-size:14px">' + RATES[rateIdx] + '×</button>' +
+      '</div>' +
+      '<input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="موضع التشغيل">' +
+      '<div class="player-ctrls">' +
+      '<span class="time" id="time">0:00 / ' + mmss(clip.dur) + '</span>' +
+      '<span style="flex:1"></span>' +
+      '<button class="icon-btn" id="backBtn5" type="button" aria-label="رجوع ٥ ثواني" title="رجوع ٥ ثواني">' + icon('replay') + '</button>' +
+      '</div></div>' +
+      '<textarea class="ta" id="ta" ' + (isEn ? 'dir="ltr" lang="en"' : 'dir="rtl" lang="ar"') +
+      ' placeholder="' + (isEn ? 'Type what you hear…' : 'اكتب اللي سمعته…') + '" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>' +
+      (clip.hint ? '<p class="tiny"' + (isEn ? ' dir="ltr" style="text-align:left"' : '') + ' style="margin:8px 0 0">' + esc(clip.hint) + '</p>' : '') +
+      '<div class="row-even" style="margin-top:12px"><button class="btn btn-ghost" id="clearBtn" type="button">' + icon('x') + ' مسح</button>' +
+      '<button class="btn btn-primary" id="checkBtn" type="button">' + icon('check') + ' صحّح</button></div>' +
+      '<div id="cResult"></div>';
+
+    const playBtn = $('#playBtn'), seek = $('#seek'), time = $('#time');
+    let startedAt = 0;
+
+    playBtn.addEventListener('click', () => {
+      if (audio.paused) {
+        if (!startedAt) startedAt = Date.now();
+        audio.play().catch(() => toast('مش عارف أشغّل الصوت، جرّب تاني'));
+      } else audio.pause();
+    });
+    audio.addEventListener('play', () => { playBtn.innerHTML = icon('pause', 'ic-fill'); playBtn.setAttribute('aria-label', 'إيقاف مؤقت'); });
+    audio.addEventListener('pause', () => { playBtn.innerHTML = icon('play', 'ic-fill'); playBtn.setAttribute('aria-label', 'تشغيل'); });
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+      time.textContent = mmss(audio.currentTime) + ' / ' + mmss(audio.duration);
+    });
+    audio.addEventListener('ended', () => { seek.value = '0'; });
+    seek.addEventListener('input', () => {
+      if (audio.duration) audio.currentTime = (Number(seek.value) / 1000) * audio.duration;
+    });
+    $('#rateBtn').addEventListener('click', () => {
+      rateIdx = (rateIdx + 1) % RATES.length;
+      applyRate();
+      $('#rateBtn').textContent = RATES[rateIdx] + '×';
+    });
+    $('#backBtn5').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 5); });
+    $('#clearBtn').addEventListener('click', () => { $('#ta').value = ''; $('#cResult').innerHTML = ''; $('#ta').focus(); });
+    $('#checkBtn').addEventListener('click', check);
+
+    function check() {
+      const user = $('#ta').value.trim();
+      if (user.length < 3) { toast('اكتب حاجة الأول'); return; }
+      audio.pause();
+      const sc = scoreTranscription(clip.ref, user);
+      const rec = state.clips[clip.id] || { acc: 0, tries: 0, wpm: 0 };
+      const secs = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
+      const wpm = secs > 15 ? Math.round((sc.userWords / secs) * 60) : 0;
+      rec.tries++;
+      if (sc.acc > (rec.acc || 0)) rec.acc = sc.acc;
+      if (wpm > (rec.wpm || 0)) rec.wpm = wpm;
+      rec.at = Date.now();
+      state.clips[clip.id] = rec;
+      state.sessions++;
+      save();
+      renderResult(host, clip, sc, wpm, secs);
+    }
+  };
+
+  function renderResult(host, clip, sc, wpm, secs) {
+    const refLine = [], usrLine = [];
+    const byRef = {}, byUsr = {};
+    sc.ops.forEach((o) => {
+      if (o.r != null) byRef[o.r] = o;
+      if (o.u != null) byUsr[o.u] = o;
+    });
+    const wrap = (txt, cls) => '<span class="w ' + cls + '">' + esc(txt) + '</span>';
+    sc.refT.forEach((t, i) => {
+      const o = byRef[i] || { t: 'ok' };
+      const cls = o.t === 'ok' ? 'ok' : o.t === 'miss' ? 'miss' : o.t === 'spell' ? 'spell' : 'wrong';
+      refLine.push(wrap(t.raw, cls));
+      if (t.nl) refLine.push('<br>');
+    });
+    sc.usrT.forEach((t, i) => {
+      const o = byUsr[i] || { t: 'ok' };
+      const cls = o.t === 'ok' ? 'ok' : o.t === 'extra' ? 'extra' : o.t === 'spell' ? 'spell' : 'wrong';
+      usrLine.push(wrap(t.raw, cls));
+      if (t.nl) usrLine.push('<br>');
+    });
+    const box = $('#cResult');
+    box.innerHTML =
+      '<div class="card" style="margin-top:16px">' +
+      '<div class="acc-ring" style="--p:' + sc.acc + '%"><b>' + sc.acc + '%</b><span>دقة</span></div>' +
+      '<div class="counts">' +
+      '<div class="count"><b>' + sc.counts.ok + '</b><span>صح</span></div>' +
+      '<div class="count"><b>' + sc.counts.miss + '</b><span>ناقصة</span></div>' +
+      '<div class="count"><b>' + sc.counts.extra + '</b><span>زيادة</span></div>' +
+      '<div class="count"><b>' + (sc.counts.spell + sc.counts.wrong) + '</b><span>غلط</span></div>' +
+      '</div>' +
+      (wpm ? '<p class="tiny center">سرعتك في المقطع: <b>' + wpm + '</b> كلمة/دقيقة في ' + mmss(secs) + '</p>' : '') +
+      '<div class="diff-block"><h4>النص الصح</h4><div class="diff">' + refLine.join(' ') + '</div></div>' +
+      '<div class="diff-block"><h4>اللي كتبته</h4><div class="diff">' + usrLine.join(' ') + '</div></div>' +
+      '<div class="legend"><span><i style="background:var(--bad-soft)"></i>ناقصة</span><span><i style="background:var(--warn-soft)"></i>إملاء أو زيادة</span><span><i style="background:var(--ok-soft)"></i>صح</span></div>' +
+      '<div class="row-even" style="margin-top:14px"><button class="btn btn-ghost" id="shareC" type="button">' + icon('share') + ' شارك</button>' +
+      '<button class="btn btn-primary" id="nextC" type="button">المقطع اللي بعده</button></div>' +
+      '<button class="btn btn-quiet" id="retryC" type="button" style="margin-top:6px">' + icon('replay') + ' أعد المقطع</button>' +
+      '</div>';
+    const idx = DATA.clips.indexOf(clip);
+    const next = DATA.clips[(idx + 1) % DATA.clips.length];
+    $('#nextC').addEventListener('click', () => go('#/train/clip/' + next.id));
+    $('#retryC').addEventListener('click', () => go('#/train/clip/' + clip.id));
+    $('#shareC').addEventListener('click', () => shareCard({ kind: 'clip', acc: sc.acc, counts: sc.counts, wpm: wpm, title: clip.title }));
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---------------- progress ---------------- */
+  VIEWS.progress = function () {
+    setTab('progress');
+    setTitle('تقدّمي', false);
+    const clips = DATA.clips;
+    const done = clips.filter((c) => state.clips[c.id]);
+    const avg = done.length ? Math.round(done.reduce((a, c) => a + state.clips[c.id].acc, 0) / done.length) : 0;
+    const best = done.length ? Math.max.apply(null, done.map((c) => state.clips[c.id].acc)) : 0;
+    $('#view').innerHTML =
+      '<div class="stats"><div class="stat"><b>' + done.length + '/' + clips.length + '</b><span>مقاطع</span></div>' +
+      '<div class="stat"><b>' + best + '%</b><span>أفضل دقة</span></div>' +
+      '<div class="stat"><b>' + avg + '%</b><span>متوسط الدقة</span></div></div>' +
+      '<div class="card"><h2>الكتابة</h2>' +
+      '<div class="bar-row"><span>أفضل سرعة</span><div class="bar"><i style="width:' + clamp(state.typing.bestWpm, 0, 100) + '%"></i></div><b>' + state.typing.bestWpm + '</b></div>' +
+      '<div class="bar-row"><span>أفضل دقة</span><div class="bar"><i style="width:' + state.typing.bestAcc + '%"></i></div><b>' + state.typing.bestAcc + '%</b></div>' +
+      '<p class="tiny">هدف كويس للبداية: 40 كلمة/دقيقة بدقة 95% في العربي، و50 في الإنجليزي.</p></div>' +
+      '<div class="card"><h2>القواعد</h2>' +
+      '<div class="bar-row"><span>أفضل نتيجة</span><div class="bar"><i style="width:' + round((state.quiz.best / DATA.rules.quiz.length) * 100) + '%"></i></div><b>' + state.quiz.best + '/' + DATA.rules.quiz.length + '</b></div>' +
+      '<p class="tiny">' + (state.quiz.runs ? 'اختبرت ' + state.quiz.runs + ' مرة.' : 'لسه ماختبرتش نفسك.') + '</p></div>' +
+      '<div class="card"><h2>المقاطع</h2>' +
+      clips.map((c) => {
+        const r = state.clips[c.id];
+        return '<div class="bar-row"><span>' + esc(c.title) + '</span><div class="bar"><i style="width:' + (r ? r.acc : 0) + '%"></i></div><b>' + (r ? r.acc + '%' : '—') + '</b></div>';
+      }).join('') + '</div>' +
+      '<button class="btn btn-ghost" id="resetAll" type="button" style="margin-top:6px">امسح تقدمي</button>' +
+      '<p class="tiny center" style="margin-top:10px">كل حاجة محفوظة على تليفونك بس. مفيش سيرفر ومفيش تتبع.</p>';
+    $('#resetAll').addEventListener('click', () => {
+      if (!confirm('هتمسح كل تقدمك (الدقة والسرعة والاختبارات)؟')) return;
+      state = defaultState();
+      state.firstRun = false;
+      save();
+      toast('اتمسح');
+      render();
+    });
+  };
+
+  /* ---------------- share card ---------------- */
+  async function shareCard(info) {
+    try {
+      const W = 1080, H = 1350;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const g = c.getContext('2d');
+      const bg = g.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#0e7c6b'); bg.addColorStop(1, '#0a4f45');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,255,255,.08)';
+      g.beginPath(); g.arc(W * 0.85, H * 0.12, 260, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(W * 0.1, H * 0.9, 200, 0, Math.PI * 2); g.fill();
+      g.textAlign = 'center';
+      g.fillStyle = '#fff';
+      g.font = '700 64px "Segoe UI", Tahoma, sans-serif';
+      g.fillText('تفريغ', W / 2, 170);
+      g.font = '400 34px "Segoe UI", Tahoma, sans-serif';
+      g.fillStyle = 'rgba(255,255,255,.8)';
+      g.fillText(info.kind === 'typing' ? 'تدريب كتابة' : 'تدريب تفريغ', W / 2, 225);
+      g.fillStyle = '#fff';
+      g.font = '800 260px "Segoe UI", Tahoma, sans-serif';
+      g.fillText(info.acc + '%', W / 2, 620);
+      g.font = '500 40px "Segoe UI", Tahoma, sans-serif';
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      g.fillText('دقة', W / 2, 690);
+      g.font = '600 44px "Segoe UI", Tahoma, sans-serif';
+      g.fillStyle = '#fff';
+      const lines = [];
+      if (info.wpm) lines.push(info.wpm + ' كلمة/دقيقة');
+      if (info.counts) lines.push(info.counts.ok + ' كلمة صح من ' + (info.counts.ok + info.counts.miss + info.counts.extra + info.counts.spell + info.counts.wrong));
+      if (info.title) lines.push(String(info.title).slice(0, 34));
+      lines.forEach((ln, i) => g.fillText(ln, W / 2, 820 + i * 80));
+      g.font = '400 30px "Segoe UI", Tahoma, sans-serif';
+      g.fillStyle = 'rgba(255,255,255,.7)';
+      g.fillText('تدريب على التفريغ والكتابة · GoTranscript', W / 2, H - 90);
+      const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+      const file = new File([blob], 'tafreeg-result.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'نتيجتي في تفريغ' });
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'tafreeg-result.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('نزّلت كارت النتيجة، تقدر تبعته من المعرض');
+    } catch (e) {
+      toast('المشاركة مش متاحة على الجهاز ده');
+    }
+  }
+
+  /* ---------------- boot ---------------- */
+  function showFirstRun() {
+    const sheet = $('#firstRun');
+    if (!state.firstRun) return;
+    const head = parse()[0] || 'home';
+    if (head !== 'home') { return; }
+    sheet.hidden = false;
+    $('#startBtn').addEventListener('click', () => {
+      sheet.hidden = true;
+      state.firstRun = false; save();
+      go('#/train/clips');
+    });
+  }
+
+  async function boot() {
+    if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');
+    load();
+    try {
+      await loadData();
+    } catch (e) {
+      $('#view').innerHTML = '<div class="empty"><h2>مش قادر أحمّل المحتوى</h2><p>اتأكد من الاتصال وجرّب تاني.</p><button class="btn btn-primary" onclick="location.reload()">إعادة المحاولة</button></div>';
+      return;
+    }
+    $('#backBtn').addEventListener('click', () => { if (history.length > 1) history.back(); else go('#/home'); });
+    window.addEventListener('hashchange', render);
+    if (!location.hash) location.hash = '#/home';
+    render();
+    showFirstRun();
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => { });
+      });
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', boot);
+})();

@@ -1,0 +1,35 @@
+{
+ "app": {
+  "name": "تفريغ",
+  "nameEn": "Tafreeg",
+  "version": "1.0.0",
+  "tagline": "اتدرّب على التفريغ والكتابة كل يوم في ١٠ دقايق.",
+  "note": "الصوت في التطبيق مُصنَّع للتدريب. كل حاجة بتتحفظ على تليفونك."
+ },
+ "tracks": [
+  {
+   "id": "transcribe",
+   "title": "التفريغ",
+   "icon": "headphones",
+   "desc": "٧ قواعد + سرعة كتابة + ١٦ مقطع صوتي بتصحيح كلمة بكلمة",
+   "status": "open",
+   "data": "data/transcribe/"
+  },
+  {
+   "id": "writing",
+   "title": "كتابة محتوى",
+   "icon": "pen",
+   "desc": "برومبت كل يوم، وتشيك ليست مراجعة قبل التسليم",
+   "status": "soon",
+   "data": "data/writing/"
+  },
+  {
+   "id": "translation",
+   "title": "ترجمة",
+   "icon": "globe",
+   "desc": "جمل قصيرة عربي/إنجليزي بمقارنة مع ترجمة مرجعية",
+   "status": "soon",
+   "data": "data/translation/"
+  }
+ ]
+}

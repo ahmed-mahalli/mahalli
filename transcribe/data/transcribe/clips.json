@@ -1,0 +1,184 @@
+{
+ "version": 1,
+ "clips": [
+  {
+   "id": "ar-eg-01",
+   "lang": "ar",
+   "kind": "خبر",
+   "title": "افتتاح معرض الحرف اليدوية",
+   "voiceLabel": "راجل · مصري · عادي",
+   "dur": 22,
+   "file": "audio/ar-eg-01.mp3",
+   "ref": "النهاردة الصبح، افتتحت محافظة الأقصر معرض للحرف اليدوية جنب الكورنيش. المعرض فيه أكتر من 40 ورشة من قرى مختلفة، وبيفتح من الساعة عشر الصبح لحد تسعة بالليل. المسؤولين قالوا إن الهدف إن الزوار يشتروا من الصناع نفسهم، من غير وسطاء.",
+   "words": 40
+  },
+  {
+   "id": "ar-eg-02",
+   "lang": "ar",
+   "kind": "حوار",
+   "title": "حوار في محل جزم",
+   "voiceLabel": "ست وراجل · مصري · حوار",
+   "hint": "دي محادثة — اكتب اسم المتحدث قبل كلامه.",
+   "dur": 27,
+   "file": "audio/ar-eg-02.mp3",
+   "ref": "المتحدثة: أهلاً بيك، عايز حاجة معينة ولا بتتفرج بس؟\nالمتحدث: بصراحة عايز جزمة مقاس 42، بس مش عارف أختار أي لون.\nالمتحدثة: المقاس ده موجود عندنا في الأسود والبني. البني بيتباع أكتر، وبسعره نفسه.\nالمتحدث: طيب هجرب البني الأول، ولو مش مريح أجرب الأسود.",
+   "words": 44
+  },
+  {
+   "id": "ar-eg-03",
+   "lang": "ar",
+   "kind": "أرقام",
+   "title": "فاتورة وحساب خصم",
+   "voiceLabel": "ست · مصري · سريع",
+   "dur": 23,
+   "file": "audio/ar-eg-03.mp3",
+   "ref": "الفاتورة كانت 345 جنيه، دفعت منها 200 كاش والباقي بالكارت. الموظف قال إن الخصم 15% بيتحسب على الإجمالي قبل الضريبة، والضريبة 14% بس. يعني الإجمالي اللي عليّا 294 جنيه و60 قرش.",
+   "words": 31
+  },
+  {
+   "id": "ar-eg-04",
+   "lang": "ar",
+   "kind": "مشوار",
+   "title": "قطر القاهرة والأقصر",
+   "voiceLabel": "راجل · مصري · سريع",
+   "dur": 23,
+   "file": "audio/ar-eg-04.mp3",
+   "ref": "القطر من القاهرة للأقصر بياخد حوالي تسع ساعات، وبيتحرك الساعة عشرة بالليل. أنا حجزت في درجة أولى بـ180 جنيه، وقعدت جنب الشباك. وصلنا الفجر، وأخدت تاكسي من المحطة للفندق بـ40 جنيه. الفندق كان قريب من الكورنيش، وفطرت هناك قبل ما أروح الشغل.",
+   "words": 42
+  },
+  {
+   "id": "ar-eg-05",
+   "lang": "ar",
+   "kind": "خدمة عملاء",
+   "title": "شكوى على أوردر متأخر",
+   "voiceLabel": "ست · مصري · عادي",
+   "dur": 21,
+   "file": "audio/ar-eg-05.mp3",
+   "ref": "ألو، مساء الخير. أنا اتصلت أمس بخصوص الأوردر رقم 7842، وقالوا هيوصل يوم الخميس. النهاردة الجمعة والطلب لسه مجاش، ومحتاج أعرف هو فين بالظبط، وهل ممكن يتلغى وآخد فلوسي تاني.",
+   "words": 30
+  },
+  {
+   "id": "ar-msa-01",
+   "lang": "ar",
+   "kind": "اقتصاد",
+   "title": "قرار البنك المركزي",
+   "voiceLabel": "راجل · فصحى · عادي",
+   "dur": 24,
+   "file": "audio/ar-msa-01.mp3",
+   "ref": "أعلن البنك المركزي اليوم عن تثبيت أسعار الفائدة للمرة الثالثة على التوالي. وأشار التقرير إلى أن معدل التضخم السنوي تراجع إلى 12.4 بالمئة الشهر الماضي، مقارنة بـ14.8 بالمئة في الشهر الذي سبقه، مع توقعات بتحسن تدريجي خلال الربع الأول.",
+   "words": 39
+  },
+  {
+   "id": "ar-msa-02",
+   "lang": "ar",
+   "kind": "صحة",
+   "title": "توصيات عن النوم",
+   "voiceLabel": "ست · فصحى · عادي",
+   "dur": 23,
+   "file": "audio/ar-msa-02.mp3",
+   "ref": "أوصت منظمة الصحة العالمية بضرورة الحصول على سبع ساعات من النوم على الأقل يومياً للبالغين. وأكدت دراسة شملت أكثر من 20 ألف شخص أن قلة النوم ترفع خطر أمراض القلب بنسبة 30 بالمئة، وأن المشي ثلاثين دقيقة يومياً يقلل هذا الخطر بشكل واضح.",
+   "words": 43
+  },
+  {
+   "id": "ar-msa-03",
+   "lang": "ar",
+   "kind": "حوار",
+   "title": "مقابلة عمل",
+   "voiceLabel": "راجل وست · فصحى · حوار",
+   "hint": "دي محادثة — اكتب اسم المتحدث قبل كلامه.",
+   "dur": 27,
+   "file": "audio/ar-msa-03.mp3",
+   "ref": "المتحدث: من فضلك حدثني عن خبرتك السابقة في مجال خدمة العملاء.\nالمتحدثة: عملت لمدة خمس سنوات في استقبال أحد الفنادق، وتعلمت كيف أتعامل مع الشكاوى بهدوء.\nالمتحدث: وما هو التحدي الأكبر الذي واجهته في هذا العمل؟\nالمتحدثة: كان هناك موسم مزدحم جداً، وكان علينا خدمة أكثر من مئة ضيف في اليوم نفسه.",
+   "words": 52
+  },
+  {
+   "id": "ar-msa-04",
+   "lang": "ar",
+   "kind": "تواريخ",
+   "title": "تواريخ مهمة",
+   "voiceLabel": "راجل · فصحى · بطيء",
+   "dur": 27,
+   "file": "audio/ar-msa-04.mp3",
+   "ref": "اندلعت الحرب العالمية الأولى في عام 1914، وانتهت بعد أربع سنوات. وفي عام 1945 تأسست الأمم المتحدة، بعد نهاية الحرب العالمية الثانية بأشهر قليلة. ويحتفل العالم باليوم العالمي للغة العربية في الثامن عشر من ديسمبر كل عام.",
+   "words": 37
+  },
+  {
+   "id": "ar-eg-06",
+   "lang": "ar",
+   "kind": "أسماء",
+   "title": "أسماء وأماكن في الصعيد",
+   "voiceLabel": "راجل · مصري · عادي",
+   "dur": 21,
+   "file": "audio/ar-eg-06.mp3",
+   "ref": "سافرت مع محمد وشريف من قوص لحد أسوان في يوم واحد. قابلنا المهندس عبد الرحمن في مكتبه جنب معبد فيلة، وقعدنا نتكلم عن مشروع الترميم اللي بدأ في مارس. بعدها مشينا على الكورنيش، ووقفنا عند سوق النوبة، وشرينا هدايا لأهلنا قبل ما نرجع بالقطر.",
+   "words": 44
+  },
+  {
+   "id": "en-us-01",
+   "lang": "en",
+   "kind": "news",
+   "title": "City budget approved",
+   "voiceLabel": "Man · American · normal",
+   "dur": 19,
+   "file": "audio/en-us-01.mp3",
+   "ref": "The city council approved the new budget on Tuesday night. The plan sets aside 3.5 million dollars for road repairs and 12 new buses. Officials said the work will begin in March, and the first routes to change are the ones serving the north side of town. Residents will be able to comment on the plan at two public meetings next month.",
+   "words": 62
+  },
+  {
+   "id": "en-us-02",
+   "lang": "en",
+   "kind": "dialogue",
+   "title": "Wrong colour, wrong order",
+   "voiceLabel": "Woman and man · American · dialogue",
+   "hint": "This is a conversation. Type the speaker label before each turn.",
+   "dur": 28,
+   "file": "audio/en-us-02.mp3",
+   "ref": "Speaker 1: Thanks for calling, how can I help you today?\nSpeaker 2: Hi, I ordered a desk lamp last Friday, and the box arrived with the wrong color.\nSpeaker 1: I'm sorry about that. Can you give me the order number, please?\nSpeaker 2: Yes, it's 406291.\nSpeaker 1: Thank you. I can send a replacement today, and you can keep the wrong one.\nSpeaker 2: That would be great. How long will the new one take to arrive?",
+   "words": 80
+  },
+  {
+   "id": "en-gb-01",
+   "lang": "en",
+   "kind": "names",
+   "title": "Conference speaker",
+   "voiceLabel": "Woman · British · slower",
+   "dur": 21,
+   "file": "audio/en-gb-01.mp3",
+   "ref": "Dr. Katherine Whitmore will speak at the conference in Edinburgh on Thursday. Her research focuses on coastal erosion in the Hebrides, and she has published more than 30 papers on the subject. The event starts at 6:30 PM in the old lecture hall, and tickets are free for students.",
+   "words": 49
+  },
+  {
+   "id": "en-us-03",
+   "lang": "en",
+   "kind": "voicemail",
+   "title": "Voicemail about a viewing",
+   "voiceLabel": "Man · American · normal",
+   "dur": 19,
+   "file": "audio/en-us-03.mp3",
+   "ref": "Hi, this is Marcus calling about the apartment on Elm Street. I wanted to confirm the viewing for Saturday at 11:15 AM. If that doesn't work, I'm free Sunday afternoon after 2. Please call me back at 555-0198. Also, could you let me know if the parking spot is included in the rent?",
+   "words": 53
+  },
+  {
+   "id": "en-us-04",
+   "lang": "en",
+   "kind": "numbers",
+   "title": "Rent and measurements",
+   "voiceLabel": "Woman · American · faster",
+   "dur": 20,
+   "file": "audio/en-us-04.mp3",
+   "ref": "The room measures 12 feet by 9 feet, so it fits a queen bed and a small desk. The rent is 1,450 dollars a month, plus 8 percent for utilities. The deposit is one month's rent, and the lease runs for 12 months. The landlord said the price goes up by 50 dollars if you want the parking space.",
+   "words": 59
+  },
+  {
+   "id": "en-gb-02",
+   "lang": "en",
+   "kind": "quote",
+   "title": "Bakery wins an award",
+   "voiceLabel": "Woman · British · normal",
+   "dur": 20,
+   "file": "audio/en-gb-02.mp3",
+   "ref": "A local bakery has won a national award for its sourdough. The owner said, \"We started with one oven and a lot of patience.\" The shop now sells about 200 loaves a week, and plans to open a second branch next spring. The judges praised the bread for its dark crust and soft centre.",
+   "words": 54
+  }
+ ]
+}
