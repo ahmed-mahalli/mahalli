@@ -213,6 +213,8 @@
     if (!fn) { go('#/home'); return; }
     box.innerHTML = '';
     fn(seg, box);
+    const fab = $('#coachFab');
+    if (fab) fab.hidden = key !== 'clip';
     window.scrollTo(0, 0);
   }
 
@@ -801,6 +803,7 @@
         more(it) +
         '<p class="sm-exp">' + esc(it.explain) + '</p>' +
         '<p class="sm-ex">' + esc(it.example) + '</p>' +
+        '<button class="sm-ask" type="button" data-coach-rule="' + esc(it.rule) + '">اشرح لي أكتر</button>' +
         '</div>';
     };
     return '<div class="smart">' +
@@ -1271,6 +1274,115 @@
     }).catch(() => { });
   }
 
+  /* ---------------- المدرّب: قاعدة معرفة محلية ---------------- */
+  const Coach = (function () {
+    let inited = false;
+    const body = () => document.getElementById('coachBody');
+    const sheet = () => document.getElementById('coachSheet');
+    function ctx() {
+      const seg = currentRoute || [];
+      let clip = null;
+      if (seg[0] === 'train' && seg[1] === 'clip' && seg[2]) {
+        clip = (DATA.clips || []).filter((c) => c.id === seg[2])[0] || null;
+      }
+      const ta = document.getElementById('ta');
+      return { reference: clip ? clip.ref : '', typed: ta ? ta.value : '', clip: clip ? clip.title : '' };
+    }
+    function add(html, who) {
+      const b = body();
+      if (!b) return;
+      const d = document.createElement('div');
+      d.className = 'coach-msg ' + who;
+      d.innerHTML = html;
+      b.appendChild(d);
+      b.scrollTop = b.scrollHeight;
+    }
+    function cardHtml(r, c) {
+      return '<div class="coach-rule">' +
+        '<b>' + esc(r.title) + '</b>' +
+        '<p>' + esc(r.summary) + '</p>' +
+        '<p class="coach-detail">' + esc(r.detail) + '</p>' +
+        (r.examples && r.examples.length ? '<ul class="coach-ex">' + r.examples.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
+        (r.ownExample ? '<p class="coach-own">' + esc(r.ownExample) + '</p>' : '') +
+        (r.trap ? '<p class="coach-trap">' + esc(r.trap) + '</p>' : '') +
+        '</div>';
+    }
+    function greet() {
+      add('<p>أهلاً. أنا المدرّب — اسألني في أي قاعدة من قواعد التفريغ وأنا هوضّحها بالعربي بأمثلة، ولو في كلمة من تمرينك تخص السؤال هجبها لك. شغّال من غير نت.</p>', 'bot');
+    }
+    function ask(q, ruleId) {
+      const C = window.TafreegCoach;
+      if (!C) return;
+      q = String(q || '').trim();
+      const c = ctx();
+      if (ruleId) {
+        const one = C.answerRule(ruleId, c);
+        if (one) {
+          if (q) add(esc(q), 'me');
+          add(cardHtml(one, c), 'bot');
+          return;
+        }
+      }
+      if (!q) return;
+      add(esc(q), 'me');
+      const a = C.answer(q, c);
+      add('<p class="coach-lead">' + esc(a.text) + '</p>' + a.rules.map((r) => cardHtml(r, c)).join(''), 'bot');
+    }
+    function open(ruleId) {
+      const sh = sheet();
+      if (!sh) return;
+      if (sh.hidden) {
+        sh.hidden = false;
+        document.body.classList.add('coach-open');
+        if (!body().children.length) greet();
+      }
+      const C = window.TafreegCoach;
+      if (ruleId && C) {
+        const mapped = C.forReportRule(ruleId);
+        const target = (mapped && mapped.id) || (C.byId(ruleId) ? ruleId : null);
+        if (target) ask('', target);
+      }
+    }
+    function close() {
+      const sh = sheet();
+      if (!sh || sh.hidden) return;
+      sh.hidden = true;
+      document.body.classList.remove('coach-open');
+    }
+    function init() {
+      if (inited) return;
+      inited = true;
+      const C = window.TafreegCoach;
+      const chips = document.getElementById('coachChips');
+      if (chips && C) chips.innerHTML = C.quick.map((q) => '<button type="button" class="coach-chip" data-rule="' + esc(q.rule) + '">' + esc(q.t) + '</button>').join('');
+      const fab = document.getElementById('coachFab');
+      if (fab) fab.addEventListener('click', () => open());
+      const x = document.getElementById('coachClose');
+      if (x) x.addEventListener('click', close);
+      const sh = sheet();
+      if (sh) sh.addEventListener('click', (e) => { if (e.target === sh) close(); });
+      const form = document.getElementById('coachForm');
+      if (form) form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('coachInput');
+        const v = inp ? inp.value : '';
+        if (inp) inp.value = '';
+        ask(v);
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target || !e.target.closest) return;
+        const chip = e.target.closest('.coach-chip');
+        if (chip) { ask(chip.textContent, chip.getAttribute('data-rule')); return; }
+        const ask2 = e.target.closest('[data-coach-rule]');
+        if (ask2) open(ask2.getAttribute('data-coach-rule'));
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !sheet().hidden) { e.stopPropagation(); close(); }
+      }, true);
+    }
+    return { init: init, open: open, close: close, ask: ask };
+  })();
+
   async function boot() {
     if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');
     load();
@@ -1282,6 +1394,7 @@
       return;
     }
     $('#backBtn').addEventListener('click', () => { if (history.length > 1) history.back(); else go('#/home'); });
+    Coach.init();
     window.addEventListener('hashchange', render);
     if (!location.hash) location.hash = '#/home';
     render();
