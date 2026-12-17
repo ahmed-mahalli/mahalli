@@ -1,4 +1,6 @@
-const V = 'tafreeg-v1.0.0';
+/* تفريغ service worker — only touches its own caches on this origin */
+const PREFIX = 'tafreeg-';
+const V = PREFIX + 'v1.0.1';
 const CORE = [
   './', './index.html', './app.css', './app.js', './manifest.webmanifest', './door.json',
   './data/app.json', './data/transcribe/rules.json', './data/transcribe/typing.json',
@@ -24,7 +26,9 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== V).map((k) => caches.delete(k)));
+    // Only remove this app's own older caches. Other apps on the same origin
+    // (Door, the EGX dashboard, the shop) keep their caches untouched.
+    await Promise.all(keys.filter((k) => k.indexOf(PREFIX) === 0 && k !== V).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });

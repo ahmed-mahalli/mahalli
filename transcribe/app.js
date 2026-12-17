@@ -695,6 +695,10 @@
   async function boot() {
     if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');
     load();
+    if ('serviceWorker' in navigator) {
+      // register straight away: waiting for window 'load' can miss it entirely
+      navigator.serviceWorker.register('sw.js').catch(function () { });
+    }
     try {
       await loadData();
     } catch (e) {
@@ -706,11 +710,6 @@
     if (!location.hash) location.hash = '#/home';
     render();
     showFirstRun();
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch(() => { });
-      });
-    }
   }
 
   document.addEventListener('DOMContentLoaded', boot);
