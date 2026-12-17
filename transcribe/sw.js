@@ -1,10 +1,10 @@
 /* تفريغ service worker — only touches its own caches on this origin */
 const PREFIX = 'tafreeg-';
-const V = PREFIX + 'v1.0.5';
+const V = PREFIX + 'v1.0.6';
 const CORE = [
   './', './index.html', './app.css', './app.js', './modules/rules-linter.js', './modules/analytics.js', './manifest.webmanifest', './door.json',
   './data/app.json', './data/transcribe/rules.json', './data/transcribe/typing.json',
-  './data/transcribe/clips.json', './data/writing/prompts.json', './data/translation/items.json',
+  './data/transcribe/clips.json', './data/writing/prompts.json', './data/translation/items.json', './data/lessons.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
 ];
 
@@ -29,6 +29,18 @@ self.addEventListener('install', (e) => {
         } catch (err) { /* audio precache is best-effort */ }
       }
     } catch (err) { /* no clip list: keep the shell */ }
+    // دروس الفيديو: زيهم زي الصوت، cache-first عشان تشتغل offline
+    try {
+      const lr = await fetch(new Request('data/lessons.json', { cache: 'reload' }));
+      const ld = await lr.json();
+      const arr = Array.isArray(ld) ? ld : (ld.lessons || []);
+      for (const lesson of arr) {
+        try {
+          const r = await fetch(new Request(lesson.file, { cache: 'reload' }));
+          if (r && r.ok) await c.put(lesson.file, r);
+        } catch (err) { /* one missing video must not abort the install */ }
+      }
+    } catch (err) { /* no lesson list */ }
     await self.skipWaiting();
   })());
 });

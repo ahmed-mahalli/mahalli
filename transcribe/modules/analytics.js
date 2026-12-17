@@ -361,6 +361,22 @@
     return /^[0-9]+$/.test(w);
   }
 
+  // الشكل الأصلي (surface form) لكلمة من نص المرجع: المطبَّع للربط، والأصلي للعرض والتمرين.
+  var TRIM_PUNCT_RE = /^[^\u0621-\u064A\u0660-\u0669A-Za-z0-9]+|[^\u0621-\u064A\u0660-\u0669A-Za-z0-9]+$/g;
+
+  function surfaceForms(reference) {
+    var out = Object.create(null);
+    var parts = String(reference || '').split(/[\s\u00A0]+/);
+    for (var i = 0; i < parts.length; i++) {
+      var raw = parts[i].replace(TRIM_PUNCT_RE, '');
+      if (!raw) continue;
+      var key = normalize(raw);
+      if (!key) continue;
+      if (!out[key]) out[key] = raw;
+    }
+    return out;
+  }
+
   function normalizeCounts(raw) {
     var c = raw || {};
     function pick(a, b) {
@@ -410,6 +426,8 @@
       errorTypes.spelling += c.spelling;
       errorTypes.wrong += c.wrong;
 
+      var surfaces = item.reference ? surfaceForms(item.reference) : null;
+
       if (Array.isArray(result.details)) {
         for (var d = 0; d < result.details.length; d++) {
           var det = result.details[d];
@@ -418,7 +436,8 @@
           if (!rawWord) continue;
           var key = normalize(rawWord);
           if (!key || isStopWord(key) || isNumberWord(key)) continue;
-          if (!wordStats[key]) wordStats[key] = { word: det.refWord || rawWord, key: key, misses: 0, types: {} };
+          var surface = (surfaces && surfaces[key]) || det.refWord || rawWord;
+          if (!wordStats[key]) wordStats[key] = { word: surface, key: key, misses: 0, types: {} };
           wordStats[key].misses++;
           wordStats[key].types[det.type] = (wordStats[key].types[det.type] || 0) + 1;
         }
@@ -536,7 +555,8 @@
       if (!clean || clean.length > maxLen) continue;
       if (seen[clean]) continue;
       seen[clean] = true;
-      picked.push(clean);
+      // الشكل الأصلي هو اللي بيتعرض ويتطلب في التمرين؛ المقارنة نفسها بتطبَّع الطرفين.
+      picked.push(String(word).trim());
     }
 
     // تمرين: كل كلمة تتكرر بعدد المرات، والترتيب متبادل عشان مايتحفظش بالحفظ الآلي

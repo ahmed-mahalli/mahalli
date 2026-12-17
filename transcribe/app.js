@@ -20,7 +20,8 @@
     v: 1, firstRun: true, sessions: 0, lastModule: 'clips', lastClip: null,
     quiz: { best: 0, last: 0, runs: 0 },
     typing: { bestWpm: 0, bestAcc: 0, runs: 0 },
-    clips: {}
+    clips: {},
+    lessons: {}
   });
   let state = defaultState();
   function load() {
@@ -141,13 +142,15 @@
     return r.json();
   }
   async function loadData() {
-    const [app, rules, typing, clips] = await Promise.all([
+    const [app, rules, typing, clips, lessons] = await Promise.all([
       getJSON('data/app.json'),
       getJSON('data/transcribe/rules.json'),
       getJSON('data/transcribe/typing.json'),
-      getJSON('data/transcribe/clips.json')
+      getJSON('data/transcribe/clips.json'),
+      getJSON('data/lessons.json').catch(() => ({ lessons: [] }))
     ]);
     DATA.app = app; DATA.rules = rules; DATA.typing = typing; DATA.clips = clips.clips;
+    DATA.lessons = (lessons && lessons.lessons) || [];
   }
 
   /* ---------------- toast ---------------- */
@@ -201,6 +204,7 @@
     const head = seg[0] || 'home';
     let key = head;
     if (head === 'train') key = seg[1] === 'quiz' ? 'quiz' : seg[1] === 'clip' ? 'clip' : seg[1] === 'drill' ? 'drill' : 'train';
+    else if (head === 'lesson') key = 'lesson';
     const fn = VIEWS[key];
     const box = $('#view');
     if (!fn) { go('#/home'); return; }
@@ -237,10 +241,15 @@
       '<div class="stat"><b>' + bestAcc + '%</b><span>أفضل دقة</span></div>' +
       '<div class="stat"><b>' + (state.typing.bestWpm || 0) + '</b><span>أفضل سرعة</span></div>' +
       '</div>' +
+      lessonCards() +
       '<div class="sect-head"><h2>المسارات</h2></div>' + tracks +
       '<p class="tiny" style="margin-top:14px">' + esc(DATA.app.app.note) + '</p>';
 
     $('#startTraining').addEventListener('click', () => go(next ? '#/train/clip/' + next.id : '#/train/clips'));
+    const cta = $('#lessonCta');
+    if (cta) cta.addEventListener('click', () => go('#/lesson/' + firstLesson().id));
+    const all = $('#lessonsAll');
+    if (all) all.addEventListener('click', () => go('#/lessons'));
     $$('.track').forEach((b) => b.addEventListener('click', () => {
       const id = b.getAttribute('data-track');
       if (b.getAttribute('data-status') !== 'open') { toast('المسار ده جاي في التحديث اللي بعده'); return; }
@@ -826,6 +835,136 @@
       card.focus && card.setAttribute('tabindex', '-1');
     } else box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  /* ---------------- lessons (video) ---------------- */
+  function lessonList() {
+    return (DATA.lessons || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+  }
+  function firstLesson() { return lessonList()[0] || null; }
+  function watchedCount() { return lessonList().filter((l) => state.lessons[l.id] && state.lessons[l.id].watched).length; }
+
+  function lessonCards() {
+    const list = lessonList();
+    if (!list.length) return '';
+    const first = list[0];
+    const seen = watchedCount();
+    const cta = seen ? '' :
+      '<button class="card lesson-cta" id="lessonCta" type="button">' +
+      '<span class="lesson-cta-ic">' + icon('play', 'ic-fill') + '</span>' +
+      '<span class="lesson-cta-body"><b>ابدأ بدرس دقيقتين</b><span>' + esc(first.title) + ' · ' + mmss(first.duration) + '</span></span>' +
+      '</button>';
+    return cta +
+      '<button class="card lesson-all" id="lessonsAll" type="button">' +
+      '<span class="lesson-cta-ic">' + icon('book') + '</span>' +
+      '<span class="lesson-cta-body"><b>الدروس</b><span>' + seen + ' من ' + list.length + ' خلصتهم</span></span>' +
+      '<span class="track-go">' + icon('play', 'ic-fill') + '</span></button>';
+  }
+
+  VIEWS.lessons = function () {
+    setTab('home');
+    setTitle('الدروس', true);
+    const list = lessonList();
+    const total = list.reduce((a, l) => a + (l.duration || 0), 0);
+    const host = $('#view');
+    if (!list.length) {
+      host.innerHTML = '<div class="card"><h2>مفيش دروس لسه</h2></div>';
+      return;
+    }
+    host.innerHTML =
+      '<p class="tiny" style="margin-bottom:12px">' + watchedCount() + ' من ' + list.length + ' خلصتهم · إجمالي ' + mmss(total) + '</p>' +
+      list.map((l) => {
+        const rec = state.lessons[l.id];
+        const seen = rec && rec.watched;
+        const mid = rec && !seen && rec.pos > 3;
+        return '<button class="clip" type="button" data-id="' + esc(l.id) + '">' +
+          '<span class="clip-ic">' + icon('play', 'ic-fill') + '</span>' +
+          '<span class="clip-body"><b>' + esc(l.title) + '</b><span>' + mmss(l.duration) +
+          (mid ? ' · وقفت عند ' + mmss(rec.pos) : '') + '</span></span>' +
+          '<span class="clip-badge' + (seen ? '' : ' none') + '">' + (seen ? 'اتفرجت' : (mid ? 'كمّل' : 'جديد')) + '</span></button>';
+      }).join('') +
+      '<p class="tiny" style="margin-top:14px">الدروس بتتحفظ على تليفونك وتشتغل من غير نت.</p>';
+    $$('.clip').forEach((b) => b.addEventListener('click', () => go('#/lesson/' + b.getAttribute('data-id'))));
+  };
+
+  VIEWS.lesson = function (seg) {
+    setTab('home');
+    const list = lessonList();
+    const id = seg[1];
+    const lesson = list.filter((l) => l.id === id)[0];
+    if (!lesson) { go('#/lessons'); return; }
+    setTitle(lesson.title, true);
+    const idx = list.indexOf(lesson);
+    const nextL = list[idx + 1];
+    const rec = state.lessons[id] || { pos: 0, watched: false };
+    const host = $('#view');
+    host.innerHTML =
+      '<div class="video-wrap" id="vWrap">' +
+      '<video id="lv" src="' + esc(lesson.file) + '" controls playsinline preload="metadata"></video>' +
+      '<button class="fs-btn" id="fsBtn" type="button" aria-label="ملء الشاشة">' + icon('expand') + '<span>ملء الشاشة</span></button>' +
+      '</div>' +
+      '<div class="card card-flat" style="margin-top:12px">' +
+      '<h2 style="margin:0 0 4px">' + esc(lesson.title) + '</h2>' +
+      '<p class="tiny">الدرس ' + (idx + 1) + ' من ' + list.length + ' · ' + mmss(lesson.duration) +
+      (rec.pos > 3 && !rec.watched ? ' · هيكمّل من ' + mmss(rec.pos) : '') + '</p>' +
+      '<div class="row-even" style="margin-top:10px">' +
+      '<button class="btn btn-ghost" id="restartL" type="button">' + icon('replay') + ' من الأول</button>' +
+      (nextL ? '<button class="btn btn-primary" id="nextL" type="button">الدرس اللي بعده</button>'
+             : '<button class="btn btn-primary" id="toTrain" type="button">يلا نتدرب</button>') +
+      '</div></div>';
+
+    const v = $('#lv');
+    let lastSave = 0;
+    // آخر موضع معروف: الفيديو بيتمسح من الصفحة لما نسيب الشاشة، وساعتها currentTime بيرجع صفر،
+    // فبنحفظ آخر قيمة حقيقية بدل ما نكتب صفر بالغلط.
+    let lastPos = (state.lessons[id] && state.lessons[id].pos) || 0;
+    let lastDur = lesson.duration || 0;
+    function persist(force) {
+      const now = Date.now();
+      if (!force && now - lastSave < 2000) return;
+      lastSave = now;
+      const dur = lastDur || v.duration || lesson.duration || 0;
+      const pos = lastPos;
+      const prev = state.lessons[id] || {};
+      const seen = !!prev.watched || (dur > 0 && pos >= dur - 3);
+      state.lessons[id] = { pos: pos, watched: seen, at: now };
+      save();
+    }
+    function track() {
+      if (v.currentTime > 0) lastPos = v.currentTime;
+      if (v.duration) lastDur = v.duration;
+    }
+    // كمّل من مكان ما وقف: بنحاول عند أول ما تتحمّل الميتاداتا، ومرة تانية عند canplay
+    // (بعض المتصفحات بترفض القفز قبل ما يبقى فيه داتا كفاية).
+    let resumed = false;
+    function tryResume() {
+      if (resumed) return;
+      const prev = state.lessons[id];
+      const dur = v.duration || 0;
+      if (!prev || prev.watched || !(prev.pos > 3) || (dur && prev.pos >= dur - 5)) { resumed = true; return; }
+      try { v.currentTime = prev.pos; } catch (e) { return; }
+      if (Math.abs(v.currentTime - prev.pos) < 1) resumed = true;
+    }
+    v.addEventListener('loadedmetadata', tryResume);
+    v.addEventListener('loadeddata', tryResume);
+    v.addEventListener('canplay', tryResume);
+    v.addEventListener('timeupdate', () => { track(); persist(false); });
+    v.addEventListener('pause', () => { track(); persist(true); });
+    v.addEventListener('ended', () => { state.lessons[id] = { pos: 0, watched: true, at: Date.now() }; save(); });
+    window.addEventListener('hashchange', () => { track(); persist(true); }, { once: true });
+
+    $('#fsBtn').addEventListener('click', () => {
+      const wrap = $('#vWrap');
+      if (document.fullscreenElement) { document.exitFullscreen().catch(() => { }); return; }
+      if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => { });
+      else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+      else toast('الشاشة دي مش بتدعم ملء الشاشة، استخدم زرار الفيديو');
+    });
+    $('#restartL').addEventListener('click', () => { v.currentTime = 0; v.play().catch(() => { }); });
+    const nx = $('#nextL');
+    if (nx) nx.addEventListener('click', () => { persist(true); go('#/lesson/' + nextL.id); });
+    const tt = $('#toTrain');
+    if (tt) tt.addEventListener('click', () => { persist(true); go('#/train/clips'); });
+  };
 
   /* ---------------- progress ---------------- */
   VIEWS.progress = function () {
