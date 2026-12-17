@@ -192,7 +192,7 @@
     currentRoute = seg;
     const head = seg[0] || 'home';
     let key = head;
-    if (head === 'train') key = seg[1] === 'quiz' ? 'quiz' : seg[1] === 'clip' ? 'clip' : 'train';
+    if (head === 'train') key = seg[1] === 'quiz' ? 'quiz' : seg[1] === 'clip' ? 'clip' : seg[1] === 'drill' ? 'drill' : 'train';
     const fn = VIEWS[key];
     const box = $('#view');
     if (!fn) { go('#/home'); return; }
@@ -439,6 +439,33 @@
     draw();
   }
 
+
+
+  /* ---------------- analytics (modules/analytics.js) ---------------- */
+  function analyzeCompat(ref, user, seconds) {
+    const A = window.TafreegAnalytics;
+    const refT = tokens(ref), usrT = tokens(user);
+    if (!A || typeof A.analyzeAttempt !== 'function') return scoreTranscription(ref, user);
+    const res = A.analyzeAttempt(ref, user, { seconds: seconds || 0 });
+    const map = { correct: 'ok', ok: 'ok', miss: 'miss', missing: 'miss', spell: 'spell', spelling: 'spell', extra: 'extra', wrong: 'wrong' };
+    const ops = (res.ops || []).map((o) => ({ t: map[o.t] || 'wrong', r: o.r, u: o.u }));
+    const counts = { ok: 0, miss: 0, extra: 0, spell: 0, wrong: 0 };
+    ops.forEach((o) => { counts[o.t] = (counts[o.t] || 0) + 1; });
+    return {
+      ops: ops, refT: refT, usrT: usrT, counts: counts,
+      acc: clamp(Math.round(res.acc != null ? res.acc : res.accuracy), 0, 100),
+      refWords: refT.length, userWords: usrT.length, raw: res
+    };
+  }
+  function pushHistory(entry) {
+    state.history = (state.history || []).concat([entry]).slice(-80);
+    save();
+  }
+  function aggregateNow() {
+    const A = window.TafreegAnalytics;
+    if (!A || typeof A.aggregate !== 'function') return null;
+    return A.aggregate(state.history || []);
+  }
 
   /* ---------------- rules linter (modules/rules-linter.js) ---------------- */
   function lintRun(text) {
@@ -708,9 +735,9 @@
       const user = ta.value.trim();
       if (user.length < 3) { toast('اكتب حاجة الأول'); return; }
       audio.pause();
-      const sc = scoreTranscription(clip.ref, user);
-      const rec = state.clips[clip.id] || { acc: 0, tries: 0, wpm: 0 };
       const secs = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
+      const sc = analyzeCompat(clip.ref, user, secs);
+      const rec = state.clips[clip.id] || { acc: 0, tries: 0, wpm: 0 };
       const wpm = secs > 15 ? Math.round((sc.userWords / secs) * 60) : 0;
       rec.tries++;
       if (sc.acc > (rec.acc || 0)) rec.acc = sc.acc;
@@ -718,6 +745,7 @@
       rec.at = Date.now();
       state.clips[clip.id] = rec;
       state.sessions++;
+      pushHistory({ reference: clip.ref, typed: user, seconds: secs, at: Date.now(), clip: clip.id });
       save();
       renderResult(host, clip, sc, wpm, secs);
     }
@@ -792,6 +820,29 @@
       '<div class="bar-row"><span>أفضل سرعة</span><div class="bar"><i style="width:' + clamp(state.typing.bestWpm, 0, 100) + '%"></i></div><b>' + state.typing.bestWpm + '</b></div>' +
       '<div class="bar-row"><span>أفضل دقة</span><div class="bar"><i style="width:' + state.typing.bestAcc + '%"></i></div><b>' + state.typing.bestAcc + '%</b></div>' +
       '<p class="tiny">هدف كويس للبداية: 40 كلمة/دقيقة بدقة 95% في العربي، و50 في الإنجليزي.</p></div>' +
+      (function () {
+        const agg = aggregateNow();
+        if (!agg) return '';
+        const trend = (agg.trend || []).slice(-14);
+        const pts = trend.map((p, i) => ((trend.length > 1 ? (i / (trend.length - 1)) * 100 : 50).toFixed(1) + ',' + (32 - (Math.min(100, p.accuracy) / 100) * 28).toFixed(1))).join(' ');
+        const et = agg.errorTypes || { missing: 0, spelling: 0, extra: 0, wrong: 0 };
+        const totalErr = Math.max(1, et.missing + et.spelling + et.extra + et.wrong);
+        const bar = (label, n, color) => '<div class="bar-row"><span>' + label + '</span><div class="bar"><i style="width:' + Math.round((n / totalErr) * 100) + '%;background:' + color + '"></i></div><b>' + n + '</b></div>';
+        return '<div class="card"><h2>الأداء</h2>' +
+          '<div class="stats" style="margin-bottom:10px"><div class="stat"><b>' + (agg.streakDays || 0) + '</b><span>يوم متتابع</span></div>' +
+          '<div class="stat"><b>' + (agg.attempts || 0) + '</b><span>محاولة</span></div>' +
+          '<div class="stat"><b>' + Math.round(agg.avgAccuracy || 0) + '%</b><span>متوسط الدقة</span></div></div>' +
+          (trend.length > 1 ? '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-label="تطور الدقة"><polyline points="' + pts + '" fill="none" stroke="var(--brand)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><p class="tiny">آخر ' + trend.length + ' يوم فيهم تدريب</p>' : '') +
+          bar('ناقصة', et.missing, 'var(--bad)') + bar('إملاء', et.spelling, 'var(--warn)') + bar('زيادة', et.extra, '#8a5c12') + bar('غلط', et.wrong, '#7a3d3d') +
+          '</div>';
+      })() +
+      (function () {
+        const agg = aggregateNow();
+        if (!agg || !agg.weakestWords || !agg.weakestWords.length) return '';
+        return '<div class="card"><h2>أضعف كلماتي</h2><div class="chips">' +
+          agg.weakestWords.slice(0, 10).map((w) => '<span class="chip chip-plain">' + esc(w.word) + ' · ' + w.misses + '</span>').join('') +
+          '</div><button class="btn btn-primary" id="drillBtn" type="button" style="margin-top:12px">تمرين على أضعف كلماتي</button></div>';
+      })() +
       '<div class="card"><h2>تدقيق القواعد</h2>' +
       (state.lint ? '<div class="bar-row"><span>آخر درجة امتثال</span><div class="bar"><i style="width:' + state.lint.score + '%"></i></div><b>' + state.lint.score + '%</b></div><p class="tiny">' + (state.lint.issues || 0) + ' ملاحظة في آخر نص دقّقته.</p>'
         : '<p class="tiny">لسه مادقّقتش نص. افتح أي مقطع، صحّح، وبعدها دوس «دقّق القواعد السبع».</p>') + '</div>' +
@@ -805,6 +856,8 @@
       }).join('') + '</div>' +
       '<button class="btn btn-ghost" id="resetAll" type="button" style="margin-top:6px">امسح تقدمي</button>' +
       '<p class="tiny center" style="margin-top:10px">كل حاجة محفوظة على تليفونك بس. مفيش سيرفر ومفيش تتبع.</p>';
+    const drillBtn = $('#drillBtn');
+    if (drillBtn) drillBtn.addEventListener('click', () => go('#/train/drill'));
     $('#resetAll').addEventListener('click', () => {
       if (!confirm('هتمسح كل تقدمك (الدقة والسرعة والاختبارات)؟')) return;
       state = defaultState();
@@ -813,6 +866,54 @@
       toast('اتمسح');
       render();
     });
+  };
+
+  /* ---------------- weakest-words drill ---------------- */
+  VIEWS.drill = function () {
+    setTab('train');
+    setTitle('تمرين أضعف الكلمات', true);
+    const A = window.TafreegAnalytics;
+    const agg = aggregateNow();
+    const words = (A && agg) ? A.buildDrill(agg.weakestWords || [], { limit: 10, repeats: 1 }) : [];
+    const host = $('#view');
+    if (!words.length) {
+      host.innerHTML = '<div class="card"><h2>مفيش كلمات ضعيفة لسه</h2><p class="tiny">صحّح كام مقطع الأول، وبعدها التطبيق يجمعلك الكلمات اللي بتغلط فيها.</p>' +
+        '<button class="btn btn-primary" id="toClips" type="button">مقاطع التفريغ</button></div>';
+      $('#toClips').addEventListener('click', () => go('#/train/clips'));
+      return;
+    }
+    let i = 0, right = 0;
+    function draw() {
+      const w = words[i];
+      host.innerHTML =
+        '<div class="progress-line"><i style="width:' + Math.round((i / words.length) * 100) + '%"></i></div>' +
+        '<p class="tiny">كلمة ' + (i + 1) + ' من ' + words.length + ' · صح ' + right + '</p>' +
+        '<div class="card"><div class="target" style="text-align:center;font-size:24px">' + esc(w) + '</div>' +
+        '<input class="ta" id="dw" style="min-height:56px" dir="rtl" placeholder="اكتب الكلمة" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+        '<div class="row-even" style="margin-top:10px"><button class="btn btn-ghost" id="skip" type="button">تخطي</button>' +
+        '<button class="btn btn-primary" id="okWord" type="button">تحقق</button></div><div id="fb"></div></div>';
+      const inp = $('#dw');
+      inp.focus();
+      const check = () => {
+        const norm = (x) => (A ? A.normalize(x) : String(x).trim());
+        const ok = norm(inp.value) === norm(w);
+        if (ok) right++;
+        $('#fb').innerHTML = '<p class="tiny" style="margin-top:10px;color:' + (ok ? 'var(--ok)' : 'var(--bad)') + '">' + (ok ? 'صح' : 'الصح: ' + esc(w)) + '</p>';
+        setTimeout(next, 700);
+      };
+      $('#okWord').addEventListener('click', check);
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
+      $('#skip').addEventListener('click', next);
+    }
+    function next() { if (i >= words.length - 1) finish(); else { i++; draw(); } }
+    function finish() {
+      state.drill = { at: Date.now(), right: right, total: words.length };
+      save();
+      host.innerHTML = '<div class="card center"><h2>خلصت التمرين</h2><p>' + right + ' من ' + words.length + '</p>' +
+        '<button class="btn btn-primary" id="backProg" type="button">ارجع لتقدّمي</button></div>';
+      $('#backProg').addEventListener('click', () => go('#/progress'));
+    }
+    draw();
   };
 
   /* ---------------- share card ---------------- */
