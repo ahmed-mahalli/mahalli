@@ -907,10 +907,13 @@
     const idx = list.indexOf(lesson);
     const nextL = list[idx + 1];
     const rec = state.lessons[id] || { pos: 0, watched: false };
+    // جوه غلاف الأندرويد الملفات بتتخدم من اعتراض داخلي، ومشغّل الفيديو ما بيكملش
+    // لما يعتمد على range على العنوان ده — فبنحمّل الملف blob ونشغّله من object URL.
+    const shell = location.hostname === 'appassets.androidplatform.net';
     const host = $('#view');
     host.innerHTML =
       '<div class="video-wrap" id="vWrap">' +
-      '<video id="lv" src="' + esc(lesson.file) + '" controls playsinline preload="metadata"></video>' +
+      '<video id="lv"' + (shell ? '' : ' src="' + esc(lesson.file) + '"') + ' controls playsinline preload="metadata"></video>' +
       '<button class="fs-btn" id="fsBtn" type="button" aria-label="ملء الشاشة">' + icon('expand') + '<span>ملء الشاشة</span></button>' +
       '</div>' +
       '<div class="card card-flat" style="margin-top:12px">' +
@@ -925,6 +928,23 @@
       '</div></div>';
 
     const v = $('#lv');
+    let blobUrl = '';
+    if (shell) {
+      const line = $('#offlineLine');
+      if (line) line.textContent = 'بيتجهّز…';
+      fetch(lesson.file)
+        .then((r) => { if (!r.ok) throw new Error('fetch ' + r.status); return r.blob(); })
+        .then((blob) => {
+          blobUrl = URL.createObjectURL(blob);
+          v.src = blobUrl;
+          if (line) line.textContent = 'الدرس متاح من غير نت.';
+        })
+        .catch(() => {
+          v.src = lesson.file;
+          if (line) line.textContent = 'الدرس متاح من غير نت.';
+        });
+    }
+    window.addEventListener('hashchange', () => { if (blobUrl) URL.revokeObjectURL(blobUrl); }, { once: true });
     let lastSave = 0;
     // آخر موضع معروف: الفيديو بيتمسح من الصفحة لما نسيب الشاشة، وساعتها currentTime بيرجع صفر،
     // فبنحفظ آخر قيمة حقيقية بدل ما نكتب صفر بالغلط.
