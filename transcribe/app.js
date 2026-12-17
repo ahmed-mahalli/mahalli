@@ -80,11 +80,13 @@
   }
   function align(refT, usrT) {
     const n = refT.length, m = usrT.length;
+    const N = window.TafreegNumbers;
+    const eqKey = (a, b) => (N && N.keysMatch ? N.keysMatch(a, b) : a === b);
     const dp = [];
     for (let i = 0; i <= n; i++) dp.push(new Uint16Array(m + 1));
     for (let i = n - 1; i >= 0; i--) {
       for (let j = m - 1; j >= 0; j--) {
-        dp[i][j] = (refT[i].core === usrT[j].core)
+        dp[i][j] = eqKey(refT[i].core, usrT[j].core)
           ? dp[i + 1][j + 1] + 1
           : Math.max(dp[i + 1][j], dp[i][j + 1]);
       }
@@ -92,7 +94,7 @@
     const ops = [];
     let i = 0, j = 0;
     while (i < n && j < m) {
-      const same = refT[i].core === usrT[j].core;
+      const same = eqKey(refT[i].core, usrT[j].core);
       // لو فيه تطابق وممكن يبقى جزء من أطول سلسلة، خده دايمًا — وإلا المسار بيضيع توكنات متطابقة
       if (same && dp[i][j] === dp[i + 1][j + 1] + 1) { ops.push({ t: 'ok', r: i, u: j }); i++; j++; }
       else if (same) { ops.push({ t: 'miss', r: i }); i++; }

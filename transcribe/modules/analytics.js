@@ -146,12 +146,16 @@
   function lcsPairs(ref, typed) {
     var n = ref.length, m = typed.length;
     if (!n || !m) return [];
+    var N = (typeof window !== 'undefined') && window.TafreegNumbers;
+    var same = (N && typeof N.keysMatch === 'function')
+      ? function (a, b) { return N.keysMatch(a, b); }
+      : function (a, b) { return a === b; };
     // جدول أطوال LCS
     var dp = [];
     for (var i = 0; i <= n; i++) dp.push(new Array(m + 1).fill(0));
     for (i = n - 1; i >= 0; i--) {
       for (var j = m - 1; j >= 0; j--) {
-        dp[i][j] = ref[i] === typed[j]
+        dp[i][j] = same(ref[i], typed[j])
           ? dp[i + 1][j + 1] + 1
           : Math.max(dp[i + 1][j], dp[i][j + 1]);
       }
@@ -159,7 +163,7 @@
     var pairs = [];
     i = 0; j = 0;
     while (i < n && j < m) {
-      if (ref[i] === typed[j]) {
+      if (same(ref[i], typed[j]) && dp[i][j] === dp[i + 1][j + 1] + 1) {
         pairs.push([i, j]); i++; j++;
       } else if (dp[i + 1][j] >= dp[i][j + 1]) {
         i++;

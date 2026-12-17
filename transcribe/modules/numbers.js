@@ -2,6 +2,8 @@
  * Tafreeg Numbers — معادلة بين الرقم وشكله المكتوب (مصري وفصحى).
  * «1,250 جنيه» = «ألف ومئتين وخمسين جنيه» = «١٢٥٠ جنيه»
  * «12.4%» = «اتناشر فاصلة أربعة في المية» = «اثنا عشر فاصلة أربعة بالمئة»
+ * «4:30» = «أربعة وتلاتين» = «أربعة ونص»
+ * «27.25%» = «سبعة وعشرين وربع بالمئة»
  * (c) Ahmed Taha — Tafreeg
  */
 (function (root, factory) {
@@ -12,7 +14,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this), function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var DIAC = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
 
   function keyOf(w) {
@@ -29,21 +31,22 @@
 
   /* ---------------- قاموس الكلمات الرقمية ---------------- */
   var UNITS = {
-    'صفر': 0, 'واحد': 1, 'واحده': 1, 'وحده': 1, 'واحدة': 1, 'احدي': 1, 'احدى': 1,
+    'صفر': 0, 'واحد': 1, 'واحده': 1, 'وحده': 1, 'احدي': 1, 'احد': 1, 'اولي': 1,
     'اثنان': 2, 'اثنين': 2, 'اتنين': 2, 'اثنتان': 2, 'تنين': 2,
-    'ثلاثه': 3, 'ثلاثة': 3, 'تلاته': 3, 'تلاتة': 3, 'ثلاث': 3, 'تلات': 3,
-    'اربعه': 4, 'أربعة': 4, 'اربع': 4, 'أربع': 4,
-    'خمسه': 5, 'خمسة': 5, 'خمس': 5,
-    'سته': 6, 'ستة': 6, 'ست': 6,
-    'سبعه': 7, 'سبعة': 7, 'سبع': 7,
-    'ثمانيه': 8, 'ثمانية': 8, 'تمانيه': 8, 'تمانية': 8, 'ثمان': 8, 'تمان': 8,
-    'تسعه': 9, 'تسعة': 9, 'تسع': 9
+    'اثنا': 2, 'اثني': 2, 'اثنى': 2, 'اثنتا': 2, 'اثنتي': 2,
+    'ثلاثه': 3, 'تلاته': 3, 'ثلاث': 3, 'تلات': 3,
+    'اربعه': 4, 'اربع': 4,
+    'خمسه': 5, 'خمس': 5,
+    'سته': 6, 'ست': 6,
+    'سبعه': 7, 'سبع': 7,
+    'ثمانيه': 8, 'تمانيه': 8, 'ثمان': 8, 'تمان': 8,
+    'تسعه': 9, 'تسع': 9
   };
   var TEENS = {
-    'عشره': 10, 'عشرة': 10, 'عشر': 10,
-    'حداشر': 11, 'احدعشر': 11, 'أحدعشر': 11,
+    'عشره': 10, 'عشر': 10,
+    'حداشر': 11, 'احدعشر': 11,
     'اتناشر': 12, 'اطناشر': 12, 'اثناعشر': 12, 'اثنيعشر': 12, 'اتنعشر': 12,
-    'تلاتاشر': 13, 'ثلاثهعشر': 13, 'ثلاثةعشر': 13,
+    'تلاتاشر': 13, 'ثلاثهعشر': 13,
     'اربعتاشر': 14, 'اربعطاشر': 14, 'اربعهعشر': 14,
     'خمستاشر': 15, 'خمسطاشر': 15, 'خمسهعشر': 15,
     'ستاشر': 16, 'سطاشر': 16, 'ستهعشر': 16,
@@ -53,58 +56,58 @@
   };
   var TENS = {
     'عشرين': 20, 'عشرون': 20, 'تلاتين': 30, 'ثلاثين': 30, 'ثلاثون': 30,
-    'اربعين': 40, 'أربعين': 40, 'اربعون': 40, 'خمسين': 50, 'خمسون': 50,
+    'اربعين': 40, 'اربعون': 40, 'خمسين': 50, 'خمسون': 50,
     'ستين': 60, 'ستون': 60, 'سبعين': 70, 'سبعون': 70, 'تمانين': 80, 'ثمانين': 80,
     'ثمانون': 80, 'تسعين': 90, 'تسعون': 90
   };
   var HUNDREDS = {
-    'مئه': 100, 'مائة': 100, 'مايه': 100, 'ميه': 100, 'مئه': 100,
+    'مئه': 100, 'مائة': 100, 'مايه': 100, 'ميه': 100, 'مئتا': 200, 'مئتي': 200,
     'مئتين': 200, 'ميتين': 200, 'مئتان': 200,
-    'تلتميه': 300, 'تلتمائة': 300, 'ثلاثمئه': 300, 'ثلاثمائة': 300,
+    'تلتميه': 300, 'تلاتميه': 300, 'تلتمائة': 300, 'ثلاثمئه': 300, 'ثلاثمائة': 300,
     'اربعميه': 400, 'اربعمائة': 400, 'اربعمئه': 400,
     'خمسميه': 500, 'خمسمائة': 500, 'خمسمئه': 500,
     'ستميه': 600, 'ستمائة': 600, 'ستمئه': 600,
     'سبعميه': 700, 'سبعمائة': 700, 'سبعمئه': 700,
-    'تمنميه': 800, 'تمنماية': 800, 'ثمانمئه': 800, 'ثمانمائة': 800,
+    'تمنميه': 800, 'تمنمائة': 800, 'تمنماية': 800, 'ثمانمئه': 800, 'ثمانمائة': 800,
     'تسعميه': 900, 'تسعمائة': 900, 'تسعمئه': 900
   };
   var SCALES = {
-    'الف': 1000, 'ألف': 1000, 'الاف': 1000, 'آلاف': 1000,
-    'الفين': 2000, 'ألفين': 2000,
+    'الف': 1000, 'الاف': 1000, 'الفان': 2000, 'الفين': 2000,
     'مليون': 1e6, 'مليونين': 2e6, 'ملايين': 1e6, 'مليوني': 2e6,
     'مليار': 1e9, 'مليارين': 2e9, 'مليارات': 1e9
   };
-  var DECIMAL = { 'فاصله': 1, 'فاصلة': 1, 'فصله': 1, 'نقطه': 1, 'نقطة': 1 };
-  var PERCENT = { 'بالميه': 1, 'بالمئه': 1, 'بالمائة': 1, 'بالميه': 1, 'ميه': 0, 'الميه': 1, 'المئه': 1, 'المائة': 1 };
+  var DECIMAL = { 'فاصله': 1, 'فصله': 1, 'نقطه': 1 };
+  var PERCENT = { 'بالميه': 1, 'بالمئه': 1, 'بالمائة': 1, 'الميه': 1, 'المئه': 1, 'المائة': 1 };
+  var FRACTIONS = { 'نص': 0.5, 'نصف': 0.5, 'ربع': 0.25, 'تلت': 1 / 3, 'ثلث': 1 / 3, 'تلاته ارباع': 0.75 };
 
-  // نطبّع مفاتيح القواميس مرة واحدة
   function rekey(obj) {
     var out = {};
     Object.keys(obj).forEach(function (k) { out[keyOf(k)] = obj[k]; });
     return out;
   }
-  var U = rekey(UNITS), T = rekey(TEENS), TEN = rekey(TENS), H = rekey(HUNDREDS), S = rekey(SCALES),
-    DEC = rekey(DECIMAL), PCT = rekey(PERCENT);
+  var U = rekey(UNITS), T = rekey(TEENS), TEN = rekey(TENS), H = rekey(HUNDREDS),
+    S = rekey(SCALES), DEC = rekey(DECIMAL), PCT = rekey(PERCENT), FR = rekey(FRACTIONS);
 
   function isNumberWord(word) {
     var k = keyOf(word);
     if (!k) return false;
-    if (k in U || k in T || k in TEN || k in H || k in S || k in DEC || k in PCT) return true;
+    if (k in U || k in T || k in TEN || k in H || k in S || k in DEC || k in PCT || k in FR) return true;
     if (k.charAt(0) === 'و' && k.length > 2) {
       var rest = k.slice(1);
-      return rest in U || rest in T || rest in TEN || rest in H || rest in S;
+      return rest in U || rest in T || rest in TEN || rest in H || rest in S || rest in FR;
     }
     return false;
   }
 
-  /* ---------------- قراءة الأرقام المكتوبة ---------------- */
+  /* ---------------- أدوات ---------------- */
   function trimNum(v) {
     if (!isFinite(v)) return '0';
-    var s = String(Math.round(v * 1e6) / 1e6);
-    return s;
+    return String(Math.round(v * 1e6) / 1e6);
   }
+  function tKey(minutes) { return 't:' + Math.round(minutes); }
+  function digitsOf(n) { return String(Math.abs(Math.round(n))).length; }
 
-  // بيرجع {value, pct} للأرقام المكتوبة بالأرقام، أو null
+  /* ---------------- قراءة الأرقام المكتوبة ---------------- */
   function parseDigits(raw) {
     var s = String(raw == null ? '' : raw);
     if (!/[0-9\u0660-\u0669\u06F0-\u06F9]/.test(s)) return null;
@@ -112,6 +115,13 @@
       .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
       .replace(/\u066B/g, '.')
       .replace(/[\u066C\u060C,٬]/g, '');
+    // وقت H:MM
+    var tm = s.match(/^\D*(\d{1,2}):(\d{2})\D*$/);
+    if (tm) {
+      var h = parseInt(tm[1], 10), m2 = parseInt(tm[2], 10);
+      if (m2 < 60) return { time: h * 60 + m2 };
+      return null;
+    }
     var pct = /[%٪]/.test(s);
     s = s.replace(/[%٪]/g, '');
     var m = s.match(/^[^\d]*(\d+(?:\.\d+)?)[^\d]*$/);
@@ -121,15 +131,10 @@
     return { value: v, pct: pct };
   }
 
-  // بيرجع 'n:1250' أو 'n:12.4%' أو null
-  function canonToken(raw) {
-    var p = parseDigits(raw);
-    return p ? ('n:' + trimNum(p.value) + (p.pct ? '%' : '')) : null;
-  }
-
-  // يقرا تسلسل كلمات رقمية من keys[start] ويقف عند أول كلمة مش رقمية
+  // يقرا كلمات رقمية من keys[start]؛ بيرجع {value, next, used, kinds}
   function readWords(keys, start, noScale) {
     var total = 0, cur = 0, i = start, used = 0;
+    var kinds = [];
     while (i < keys.length) {
       var k = keys[i];
       if (!k) { i++; continue; }
@@ -144,64 +149,121 @@
         if (mult >= 1e6) { total += (cur || 1) * mult; }
         else if (mult === 2000) { total += 2000; }
         else { total += (cur || 1) * 1000; }
-        cur = 0;
+        cur = 0; kinds.push('scale');
         i++; used++;
         continue;
       }
-      var v = (k in U) ? U[k] : (k in T) ? T[k] : (k in TEN) ? TEN[k] : (k in H) ? H[k] : undefined;
+      if (k in H) {
+        // «سبعة مئة» = 7×100، لكن «مئة» لوحدها = 100
+        if (cur >= 1 && cur <= 9) cur = cur * H[k];
+        else cur += H[k];
+        kinds.push('hundred');
+        i++; used++;
+        continue;
+      }
+      var v = (k in U) ? U[k] : (k in T) ? T[k] : (k in TEN) ? TEN[k] : undefined;
       if (v === undefined) break;
       cur += v;
+      kinds.push((k in U) ? 'unit' : (k in T) ? 'teen' : 'ten');
       i++; used++;
     }
     if (!used) return null;
-    return { value: total + cur, next: i, used: used };
-  }
-
-  function digitCount(n) {
-    var s = String(Math.abs(n));
-    return s.length;
+    return { value: total + cur, next: i, used: used, kinds: kinds, total: total, cur: cur };
   }
 
   /**
-   * يقرا تعبير رقمي كامل من كلمات: [عدد] [فاصلة كسر] [نسبة]
-   * بيرجع {key:'n:12.4%', next} أو null. لازم يستهلك كل الكلمات اللي في المصفوفة.
+   * يقرا تعبير رقمي كامل من كلمات ويرجع مصفوفة مفاتيح مقبولة:
+   * ['n:12.4%'] أو ['n:34', 't:270'] … إلخ.
    */
-  function parseWords(rawWords) {
+  function keysOfWords(rawWords) {
     var keys = rawWords.map(keyOf);
     var p = readWords(keys, 0);
     if (!p) return null;
     var value = p.value;
     var i = p.next;
+    var kinds = p.kinds.slice();
+    var timeAlt = null;
+
+    // كسر بعد فاصلة
     if (i < keys.length && keys[i] in DEC) {
-      var f = readWords(keys, i + 1, true);
+      var fstart = i + 1;
+      var f = readWords(keys, fstart, true);
       if (!f) return null;
-      var places = digitCount(f.value);
-      value = value + f.value / Math.pow(10, places);
+      // «فاصلة صفر خمسة» = 0.05 (أرقام متتابعة)
+      var ftoks = [];
+      for (var q = fstart; q < f.next; q++) {
+        var kk = keys[q];
+        if (!kk || kk === 'و') continue;
+        if (kk.charAt(0) === 'و' && kk.length > 2) kk = kk.slice(1);
+        ftoks.push(kk);
+      }
+      var allDigits = ftoks.length > 1 && ftoks.every(function (x) { return (x in U) && U[x] >= 0 && U[x] <= 9; });
+      var frac;
+      if (allDigits) {
+        frac = parseFloat('0.' + ftoks.map(function (x) { return U[x]; }).join(''));
+      } else {
+        frac = f.value / Math.pow(10, digitsOf(f.value));
+      }
+      value = value + frac;
       i = f.next;
-      // مقياس بعد الكسر: «تلاتة فاصلة اتنين مليار»
+      kinds = kinds.concat(f.kinds);
       if (i < keys.length && keys[i] in S) { value = value * S[keys[i]]; i++; }
     }
-    var pct = false;
-    if (i < keys.length && keys[i] in PCT && keys[i] !== 'ميه') {
-      pct = true; i++;
-    } else if (i + 1 < keys.length && keys[i] === 'في' && keys[i + 1] in PCT) {
-      pct = true; i += 2;
-    } else if (i < keys.length && /^[%٪]$/.test(String(rawWords[i]).trim())) {
-      pct = true; i++;
+
+    // «ونص» / «وربع»
+    if (i < keys.length) {
+      var fk = keys[i];
+      if (fk === 'و' && i + 1 < keys.length && keys[i + 1] in FR) { value += FR[keys[i + 1]]; i += 2; }
+      else if (fk in FR) { value += FR[fk]; i++; }
+      else if (fk.charAt(0) === 'و' && fk.length > 2 && fk.slice(1) in FR) { value += FR[fk.slice(1)]; i++; }
     }
+
+    // نسبة
+    var pct = false;
+    if (i < keys.length && keys[i] in PCT) { pct = true; i++; }
+    else if (i + 1 < keys.length && keys[i] === 'في' && keys[i + 1] in PCT) { pct = true; i += 2; }
     if (i !== keys.length) return null;
-    return { key: 'n:' + trimNum(value) + (pct ? '%' : '') };
+
+    // وقت بالكلمات: «أربعة وتلاتين» = 4:30، «أربعة ونص» = 4:30
+    var whole = Math.floor(value);
+    var fracPart = Math.round((value - whole) * 100) / 100;
+    if (!pct) {
+      if (whole >= 1 && whole <= 12 && fracPart === 0.5) timeAlt = tKey(whole * 60 + 30);
+      else if (whole >= 1 && whole <= 12 && fracPart === 0.25) timeAlt = tKey(whole * 60 + 15);
+      else if (whole >= 1 && whole <= 12 && fracPart === 0.75) timeAlt = tKey(whole * 60 + 45);
+      else if (fracPart === 0 && kinds.length === 2 && kinds[0] === 'unit' && kinds[1] === 'ten') {
+        // «أربعة وتلاتين» = 4 + 30 = 34، وقراءتها كوقت 4:30
+        var ones = value % 10;
+        var tensPart = value - ones;
+        if (ones >= 1 && ones <= 9 && tensPart >= 10 && tensPart <= 50) timeAlt = tKey(ones * 60 + tensPart);
+      }
+    }
+
+    var out = ['n:' + trimNum(value) + (pct ? '%' : '')];
+    if (timeAlt) out.push(timeAlt);
+    return out;
   }
 
-  /**
-   * يدمج أي تسلسل رقمي في توكن واحد.
-   * list: مصفوفة توكنات فيها raw على الأقل.
-   * opts.getKey(t), opts.setKey(t, key), opts.make(parts, joinedRaw) اختيارية.
-   */
+  function canonToken(raw) {
+    var p = parseDigits(raw);
+    if (!p) return null;
+    if (p.time != null) return tKey(p.time);
+    return 'n:' + trimNum(p.value) + (p.pct ? '%' : '');
+  }
+
+  function keysOfDigits(raw) {
+    var p = parseDigits(raw);
+    if (!p) return null;
+    if (p.time != null) return [tKey(p.time)];
+    return ['n:' + trimNum(p.value) + (p.pct ? '%' : '')];
+  }
+
+  /* ---------------- دمج التوكنات ---------------- */
   function merge(list, opts) {
     opts = opts || {};
     var getKey = opts.getKey || function (t) { return t.core; };
     var setKey = opts.setKey || function (t, k) { t.core = k; };
+    var getRaw = opts.getRaw || function (x) { return x.raw; };
     var make = opts.make || function (parts, joined) {
       var first = parts[0];
       var m = {};
@@ -215,61 +277,78 @@
     var i = 0;
     while (i < list.length) {
       var t = list[i];
-      var raw = (opts.getRaw || function (x) { return x.raw; })(t);
-      var dg = parseDigits(raw);
-      if (dg) {
-        var getRaw = opts.getRaw || function (x) { return x.raw; };
+      var raw = getRaw(t);
+      var dk = keysOfDigits(raw);
+      if (dk) {
+        var value = dk[0];
+        var span = 1;
         var nextKey = i + 1 < list.length ? keyOf(getRaw(list[i + 1])) : '';
         var nextKey2 = i + 2 < list.length ? keyOf(getRaw(list[i + 2])) : '';
-        var value = dg.value, pct = dg.pct, span = 1;
-        // كلمة مقياس بعد الرقم: «3.2 مليار» = «تلاتة فاصلة اتنين مليار»
-        if (!pct && nextKey && (nextKey in S)) {
-          value = value * S[nextKey];
+        var extra = [];
+        // كلمة مقياس بعد الرقم: «3.2 مليار»
+        if (nextKey && (nextKey in S) && value.indexOf('t:') !== 0) {
+          var num = parseFloat(value.slice(2));
+          value = 'n:' + trimNum(num * S[nextKey]);
           span = 2;
           nextKey = nextKey2;
           nextKey2 = i + 3 < list.length ? keyOf(getRaw(list[i + 3])) : '';
         }
-        // نسبة مكتوبة كلمة بعد الرقم: «12.4 بالميه» / «12.4 في الميه»
-        if (!pct && nextKey && nextKey in PCT && nextKey !== 'ميه') {
-          pct = true; span += 1;
-        } else if (!pct && nextKey === 'في' && nextKey2 in PCT) {
-          pct = true; span += 2;
+        // نسبة مكتوبة كلمة: «12.4 بالميه» / «12.4 في الميه»
+        if (value.indexOf('%') < 0) {
+          if (nextKey && nextKey in PCT) { value += '%'; span += 1; }
+          else if (nextKey === 'في' && nextKey2 in PCT) { value += '%'; span += 2; }
         }
-        var key = 'n:' + trimNum(value) + (pct ? '%' : '');
+        var keysArr = [value].concat(extra);
+        var joined = list.slice(i, i + span).map(getRaw).join(' ');
         if (span > 1) {
-          var mergedD = make(list.slice(i, i + span), list.slice(i, i + span).map(getRaw).join(' '));
-          setKey(mergedD, key);
-          out.push(mergedD);
+          var md = make(list.slice(i, i + span), joined);
+          setKey(md, keysArr.join('|'));
+          out.push(md);
         } else {
-          setKey(t, key);
+          setKey(t, keysArr.join('|'));
           out.push(t);
         }
-        i += span; continue;
+        i += span;
+        continue;
       }
       if (!isNumberWord(raw)) { out.push(t); i++; continue; }
       var best = null;
       var maxLen = Math.min(9, list.length - i);
       for (var len = maxLen; len >= 1; len--) {
         var parts = list.slice(i, i + len);
-        var raws = parts.map(function (x) { return (opts.getRaw || function (y) { return y.raw; })(x); });
-        var p = parseWords(raws);
-        if (p) { best = { len: len, key: p.key, raws: raws }; break; }
+        var raws = parts.map(getRaw);
+        var ks = keysOfWords(raws);
+        if (ks) { best = { len: len, keys: ks, raws: raws }; break; }
       }
       if (!best) { out.push(t); i++; continue; }
       var merged = make(list.slice(i, i + best.len), best.raws.join(' '));
-      setKey(merged, best.key);
+      setKey(merged, best.keys.join('|'));
       out.push(merged);
       i += best.len;
     }
     return out;
   }
 
+  /** مقارنة مفتاحين: بيتطابقوا لو فيهم أي شكل مشترك */
+  function keysMatch(a, b) {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    var x = String(a).split('|'), y = String(b).split('|');
+    for (var i = 0; i < x.length; i++) {
+      if (y.indexOf(x[i]) > -1) return true;
+    }
+    return false;
+  }
+
   return {
     version: VERSION,
     keyOf: keyOf,
     canonToken: canonToken,
+    keysOfDigits: keysOfDigits,
     isNumberWord: isNumberWord,
-    parseWords: parseWords,
-    merge: merge
+    keysOfWords: keysOfWords,
+    parseWords: keysOfWords,
+    merge: merge,
+    keysMatch: keysMatch
   };
 });

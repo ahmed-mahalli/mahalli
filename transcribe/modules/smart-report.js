@@ -32,6 +32,11 @@
       explain: '«على» و«إلى» بيتكتبوا بألف مقصورة (ى)، مش ياء (ي).',
       example: 'على ✓ / علي ✗'
     },
+    wrong_number: {
+      name: 'رقم غلط',
+      explain: 'الرقم اللي كتبته مش اللي اتقال: راجع الرقم بالسمع تاني، خصوصًا الفاصلة والنسبة.',
+      example: 'الصوت: «12.4%» — كتابتك: «12.5%»'
+    },
     digits: {
       name: 'الأرقام',
       explain: 'التطبيق بيسامح لو كتبت الرقم أرقام أو كلمات: «40» و«أربعين» بيتحسبوا نفس الحاجة، وكمان النسب والكسور والعملات.',
@@ -202,20 +207,26 @@
     return out;
   }
 
+  function keyEq(a, b) {
+    var N = (typeof window !== 'undefined') && window.TafreegNumbers;
+    if (N && typeof N.keysMatch === 'function') return N.keysMatch(a, b);
+    return a === b;
+  }
+
   function align(refT, typedT) {
     var n = refT.length, m = typedT.length, i, j;
     var dp = [];
     for (i = 0; i <= n; i++) { dp.push(new Array(m + 1)); for (j = 0; j <= m; j++) dp[i][j] = 0; }
     for (i = n - 1; i >= 0; i--) {
       for (j = m - 1; j >= 0; j--) {
-        dp[i][j] = (refT[i].key && refT[i].key === typedT[j].key)
+        dp[i][j] = (refT[i].key && keyEq(refT[i].key, typedT[j].key))
           ? dp[i + 1][j + 1] + 1
           : Math.max(dp[i + 1][j], dp[i][j + 1]);
       }
     }
     var pairs = [], a = 0, b = 0;
     while (a < n && b < m) {
-      var same = refT[a].key && refT[a].key === typedT[b].key;
+      var same = refT[a].key && keyEq(refT[a].key, typedT[b].key);
       if (same && dp[a][b] === dp[a + 1][b + 1] + 1) { pairs.push([a, b]); a++; b++; }
       else if (same) { a++; }
       else if (dp[a + 1][b] >= dp[a][b + 1]) a++;
@@ -232,8 +243,8 @@
     var src = String(text || '');
     var re = /[،,.؟?:!؛]/g, m;
     while ((m = re.exec(src))) {
-      // النقطة جوه رقم (27.25%) مش علامة ترقيم
-      if (m[0] === '.') {
+      // النقطة جوه رقم (27.25%) والنقطتين جوه وقت (4:30) مش علامات ترقيم
+      if (m[0] === '.' || m[0] === ':') {
         var before = src.charAt(m.index - 1), after = src.charAt(m.index + 1);
         if (/[0-9\u0660-\u0669]/.test(before) && /[0-9\u0660-\u0669]/.test(after)) continue;
       }
@@ -299,7 +310,7 @@
       usedRef[pr[0]] = true; usedTyped[pr[1]] = true;
       var kA = refT[pr[0]].key, kB = typedT[pr[1]].key;
       // نفس الرقم بشكل كتابة مختلف (40 / أربعين / ١٥٪) — مش غلطة
-      if (kA && kA === kB && kA.indexOf('n:') === 0) { okCount++; return; }
+      if (kA && (kA.indexOf('n:') === 0 || kA.indexOf('t:') === 0) && keyEq(kA, kB)) { okCount++; return; }
       var a = stripDiac(refT[pr[0]].clean), b = stripDiac(typedT[pr[1]].clean);
       if (a === b) { okCount++; return; }
       var c = classifyPair(a, b) || { rule: 'wrong_word', severity: 'major' };
@@ -311,16 +322,22 @@
     var leftRef = [], leftTyped = [];
     refT.forEach(function (t, i) { if (!usedRef[i] && t.clean) leftRef.push(i); });
     typedT.forEach(function (t, i) { if (!usedTyped[i] && t.clean) leftTyped.push(i); });
+    var isNumKey = function (k) { return !!k && (k.indexOf('n:') === 0 || k.indexOf('t:') === 0); };
     leftRef.forEach(function (ri) {
-      var rw = refT[ri].clean;
+      var rw = refT[ri].clean, rk = refT[ri].key;
       var match = leftTyped.filter(function (ti) {
-        var tw = typedT[ti].clean;
+        var tw = typedT[ti].clean, tk = typedT[ti].key;
+        if (isNumKey(rk) && isNumKey(tk)) return true;                       // رقم مقابل رقم = رقم غلط
         return (isNumber(rw) && isNumberWord(tw)) || (isNumberWord(rw) && isNumber(tw));
       })[0];
       if (match === undefined) return;
       usedRef[ri] = true; usedTyped[match] = true;
-      spellCount++;
-      issues.push({ kind: 'word', rule: 'digits', expected: rw, got: typedT[match].clean, severity: 'major' });
+      var tk2 = typedT[match].key;
+      var sameValue = isNumKey(rk) && isNumKey(tk2) && keyEq(rk, tk2);
+      if (sameValue) { okCount++; return; }
+      var rule = (isNumKey(rk) && isNumKey(tk2)) ? 'wrong_number' : 'digits';
+      if (rule === 'wrong_number') wrongCount++; else spellCount++;
+      issues.push({ kind: 'word', rule: rule, expected: rw, got: typedT[match].clean, severity: 'major' });
     });
     refT.forEach(function (t, i) {
       if (usedRef[i] || !t.clean) return;
