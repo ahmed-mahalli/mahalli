@@ -650,13 +650,18 @@
   /* ================= v2.0: الوضع الليلي ================= */
   var THEME_KEY = 'hub.theme.v1';
   var themeChoice = 'system';
-  /* رقم الإصدار: من الحزمة نفسها لو إحنا جوه تطبيق أندرويد، وإلا النص الاحتياطي */
-  var APP_VER_AR = '٢٫٨';
+  var APP_VER_AR = (window.DOOR_VER ? String(window.DOOR_VER) : '٢٫٣٣');
   try {
     if (window.Android && typeof window.Android.versionName === 'function') {
       var _vn = String(window.Android.versionName() || '').trim();
       if (_vn) APP_VER_AR = _vn;
     }
+  } catch (e) {}
+  try {
+    var _fv = document.getElementById('footVer');
+    if (_fv) _fv.textContent = 'الإصدار ' + APP_VER_AR;
+    var _vl = document.getElementById('verLabel');
+    if (_vl) _vl.textContent = APP_VER_AR;
   } catch (e) {}
   var CATS = { food: 'أكل وشرب', transport: 'مواصلات', home: 'بيت', bills: 'فواتير', health: 'صحة', education: 'تعليم', clothes: 'لبس', fun: 'ترفيه', other: 'أخرى' };
   var INV_TYPES = { stock: 'سهم', gold: 'ذهب', usd: 'دولار', land: 'أرض', fund: 'صندوق', other: 'أخرى' };
@@ -1383,9 +1388,6 @@
   function renderDash() {
     var dash = document.getElementById('dash');
     if (!dash) return;
-    /* تاب المحل ليه شاشته لوحده — مفيش مصاريف بيت ولا دشبورد فوقه */
-    if (state && state.tab === 'local') { dash.innerHTML = ''; dash.hidden = true; return; }
-    dash.hidden = false;
     var now = new Date();
     var mk = monthKey(now);
     var today = TODAY_ISO();
