@@ -34,8 +34,8 @@
     },
     digits: {
       name: 'الأرقام',
-      explain: 'اكتب الرقم زي ما سمعته بالظبط: لو الصوت قال رقم اكتبه أرقام، ولو قاله كلمات اكتبه كلمات.',
-      example: '40 ورشة ✓ / أربعين ورشة ✗ (لو الصوت قال «40»)'
+      explain: 'التطبيق بيسامح لو كتبت الرقم أرقام أو كلمات: «40» و«أربعين» بيتحسبوا نفس الحاجة، وكمان النسب والكسور والعملات.',
+      example: '40 = أربعين ✓ / 12.4% = اتناشر فاصلة أربعة في المية ✓'
     },
     missing: {
       name: 'كلمة ناقصة',
@@ -187,6 +187,18 @@
       var clean = raw.replace(TRIM, '');
       out.push({ raw: raw, clean: clean, key: norm(clean), at: m.index });
     }
+    var N = (typeof window !== 'undefined') && window.TafreegNumbers;
+    if (N) {
+      out = N.merge(out, {
+        getRaw: function (t) { return t.raw; },
+        getKey: function (t) { return t.key; },
+        setKey: function (t, k) { t.key = k; },
+        make: function (parts, joined) {
+          var first = parts[0], last = parts[parts.length - 1];
+          return { raw: joined, clean: joined.replace(TRIM, ''), key: '', at: first.at, nl: !!(last && last.nl) };
+        }
+      });
+    }
     return out;
   }
 
@@ -203,7 +215,9 @@
     }
     var pairs = [], a = 0, b = 0;
     while (a < n && b < m) {
-      if (refT[a].key && refT[a].key === typedT[b].key) { pairs.push([a, b]); a++; b++; }
+      var same = refT[a].key && refT[a].key === typedT[b].key;
+      if (same && dp[a][b] === dp[a + 1][b + 1] + 1) { pairs.push([a, b]); a++; b++; }
+      else if (same) { a++; }
       else if (dp[a + 1][b] >= dp[a][b + 1]) a++;
       else b++;
     }
@@ -275,6 +289,9 @@
 
     pairs.forEach(function (pr) {
       usedRef[pr[0]] = true; usedTyped[pr[1]] = true;
+      var kA = refT[pr[0]].key, kB = typedT[pr[1]].key;
+      // نفس الرقم بشكل كتابة مختلف (40 / أربعين / ١٥٪) — مش غلطة
+      if (kA && kA === kB && kA.indexOf('n:') === 0) { okCount++; return; }
       var a = stripDiac(refT[pr[0]].clean), b = stripDiac(typedT[pr[1]].clean);
       if (a === b) { okCount++; return; }
       var c = classifyPair(a, b) || { rule: 'wrong_word', severity: 'major' };
@@ -388,5 +405,5 @@
     };
   }
 
-  return { build: build, RULES: RULES, classifyPair: classifyPair, version: VERSION };
+  return { build: build, RULES: RULES, classifyPair: classifyPair, tokens: tokens, align: align, version: VERSION };
 });

@@ -68,19 +68,40 @@
     try { if (typeof s.normalize === 'function') s = s.normalize('NFKC'); } catch (e) { /* تجاهل */ }
     s = s.replace(/[\u0660-\u0669]/g, function (c) { return ARABIC_INDIC[c] || c; });
     s = s.replace(/[\u06F0-\u06F9]/g, function (c) { return EASTERN_ARABIC[c] || c; });
+    // نحافظ على شكل الأرقام قبل شيل الترقيم: «1.8%» و«31,450» مش ترقيم
+    s = s.replace(/[\u066C\u060C,٬](?=\d{3}(?:\D|$))/g, '');
+    s = s.replace(/(\d)\.(\d)/g, '$1\u0001$2');
+    s = s.replace(/(\d)\s*[%٪]/g, '$1\u0002');
     s = s.replace(TASHKEEL_RE, '');
     s = s.replace(/[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF]/g, function (c) {
       return LETTER_MAP[c] || c;
     });
     s = s.replace(PUNCT_RE, ' ');
+    s = s.replace(/\u0001/g, '.').replace(/\u0002/g, '%');
     s = s.replace(/\s+/g, ' ').trim();
     return s;
   }
 
-  /** تقسيم النص إلى كلمات مطبَّعة. */
+  /**
+   * تقسيم النص إلى كلمات مطبَّعة.
+   * لو محرك الأرقام متحمّل، أي رقم مكتوب (أرقام أو كلمات مصرية/فصحى أو نسبة)
+   * بيتحول لتوكن واحد زي n:1250 عشان «40» و«أربعين» يتطابقوا.
+   */
   function tokenize(text) {
     var n = normalize(text);
-    return n ? n.split(' ') : [];
+    if (!n) return [];
+    var words = n.split(' ');
+    var N = (typeof window !== 'undefined') && window.TafreegNumbers;
+    if (N && typeof N.merge === 'function') {
+      var toks = words.map(function (w) { return { raw: w }; });
+      toks = N.merge(toks, {
+        getRaw: function (t) { return t.raw; },
+        getKey: function () { return ''; },
+        setKey: function (t, k) { t.core = k; }
+      });
+      return toks.map(function (t) { return t.core || t.raw; });
+    }
+    return words;
   }
 
   /* ------------------------------------------------------------------ *
@@ -293,7 +314,8 @@
     accuracy = Math.round(Math.max(0, Math.min(100, accuracy)) * 10) / 10;
 
     var durationMs = readDuration(options);
-    var wpm = durationMs > 0 ? Math.round((typedLen / (durationMs / 60000)) * 10) / 10 : 0;
+    var rawTypedLen = String(typed == null ? '' : typed).trim().split(/\s+/).filter(Boolean).length;
+    var wpm = durationMs > 0 ? Math.round((rawTypedLen / (durationMs / 60000)) * 10) / 10 : 0;
 
     // مرادفات متوافقة مع شكل scoreTranscription في التطبيق (acc / ops / userWords)
     var OPS = { correct: 'ok', spelling: 'spell', missing: 'miss', extra: 'extra', wrong: 'wrong' };

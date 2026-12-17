@@ -4,28 +4,28 @@
       "id": "l1",
       "order": 1,
       "title": "إزاي تسمع صح",
-      "duration": 90,
+      "duration": 66,
       "file": "lessons/l1.mp4"
     },
     {
       "id": "l2",
       "order": 2,
       "title": "الاختصارات",
-      "duration": 60,
+      "duration": 47,
       "file": "lessons/l2.mp4"
     },
     {
       "id": "l3",
       "order": 3,
       "title": "القواعد السبع",
-      "duration": 120,
+      "duration": 125,
       "file": "lessons/l3.mp4"
     },
     {
       "id": "l4",
       "order": 4,
       "title": "إزاي تعدّي اختبار GoTranscript",
-      "duration": 90,
+      "duration": 61,
       "file": "lessons/l4.mp4"
     }
   ]

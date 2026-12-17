@@ -57,6 +57,8 @@
       if (/^\s+$/.test(p)) { if (out.length && p.indexOf('\n') > -1) out[out.length - 1].nl = true; return; }
       out.push({ raw: p, core: normWord(p), nl: false });
     });
+    // الرقم وأي شكل مكتوب ليه (كلمات مصرية أو فصحى أو نسبة) بيتحولوا لتوكن واحد
+    if (window.TafreegNumbers) return window.TafreegNumbers.merge(out, {});
     return out;
   }
   function lev(a, b) {
@@ -90,7 +92,10 @@
     const ops = [];
     let i = 0, j = 0;
     while (i < n && j < m) {
-      if (refT[i].core === usrT[j].core) { ops.push({ t: 'ok', r: i, u: j }); i++; j++; }
+      const same = refT[i].core === usrT[j].core;
+      // لو فيه تطابق وممكن يبقى جزء من أطول سلسلة، خده دايمًا — وإلا المسار بيضيع توكنات متطابقة
+      if (same && dp[i][j] === dp[i + 1][j + 1] + 1) { ops.push({ t: 'ok', r: i, u: j }); i++; j++; }
+      else if (same) { ops.push({ t: 'miss', r: i }); i++; }
       else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ t: 'miss', r: i }); i++; }
       else { ops.push({ t: 'extra', u: j }); j++; }
     }
@@ -126,8 +131,12 @@
     ops.forEach((o) => { c[o.t] = (c[o.t] || 0) + 1; });
     const denom = Math.max(refT.length, usrT.length) || 1;
     const acc = clamp(Math.round((c.ok / denom) * 100), 0, 100);
-    return { ops: ops, refT: refT, usrT: usrT, counts: c, acc: acc, refWords: refT.length, userWords: usrT.length };
+    const rawWords = String(user).split(/\s+/).filter(Boolean).length;
+    return { ops: ops, refT: refT, usrT: usrT, counts: c, acc: acc, refWords: refT.length, userWords: usrT.length, userRawWords: rawWords };
   }
+
+  // خطاف للاختبارات: مقارنة نصين من برة الواجهة
+  try { window.__tafreegScore = scoreTranscription; } catch (e) { /* ignore */ }
 
   /* ---------------- data ---------------- */
   const DATA = { app: null, rules: null, typing: null, clips: null };
@@ -464,6 +473,125 @@
 
 
   /* ---------------- analytics (modules/analytics.js) ---------------- */
+
+  function pushHistory(entry) {
+    state.history = (state.history || []).concat([entry]).slice(-80);
+    save();
+  }
+  function aggregateNow() {
+    const A = window.TafreegAnalytics;
+    if (!A || typeof A.aggregate !== 'function') return null;
+    return A.aggregate(state.history || []);
+  }
+
+  /* ---------------- rules linter (modules/rules-linter.js) ---------------- */
+  function lintRun(text) {
+    if (!window.RulesLinter || typeof window.RulesLinter.lintTranscript !== 'function') return null;
+    return window.RulesLinter.lintTranscript(text, { verbatim: 'clean' });
+  }
+  function renderLintResult(container, text, textarea) {
+    const res = lintRun(text);
+    if (!res) { container.innerHTML = '<p class="tiny">المدقق مش متحمّل.</p>'; return; }
+    state.lint = { score: res.score, at: Date.now(), issues: res.issues.length };
+    save();
+    const issues = res.issues.slice(0, 60);
+    container.innerHTML =
+      '<div class="card card-flat" style="margin-top:12px">' +
+      '<div class="lint-head"><div class="acc-ring" style="--p:' + res.score + '%"><b>' + res.score + '%</b><span>امتثال</span></div>' +
+      '<div class="lint-sum"><b>' + res.issues.length + ' ملاحظة</b><p class="tiny">' +
+      (res.summary.clean ? 'النص مطابق للقواعد السبع.' : 'دوس على أي ملاحظة يوديك للكلمة في النص، و«طبّق» بيصلّحها لو المدقق عنده تصحيح جاهز.') +
+      '</p></div></div>' +
+      (issues.length ? '<div class="issues">' + issues.map((it, i) =>
+        '<div class="issue" data-i="' + i + '"><span class="sev ' + it.severity + '"></span>' +
+        '<div class="issue-body"><b>' + esc(it.message) + '</b><span class="snip">' + esc(it.snippet) + '</span></div>' +
+        (it.fix != null ? '<button class="btn btn-sm btn-ghost" data-fix="' + i + '" type="button">طبّق</button>' : '') +
+        '</div>').join('') + '</div>' : '') +
+      '<p class="tiny" style="margin-top:10px">ختم [غير مسموع] اقتراحه بيحط 00:00:00 كـplaceholder — لازم تكتب التوقيت الحقيقي من الصوت.</p>' +
+      '</div>';
+    $$('.issue', container).forEach((row) => row.addEventListener('click', (e) => {
+      if (e.target && e.target.getAttribute('data-fix') != null) return;
+      const it = issues[Number(row.getAttribute('data-i'))];
+      if (textarea && it) { textarea.focus(); textarea.setSelectionRange(it.start, it.end); }
+    }));
+    $$('[data-fix]', container).forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const it = issues[Number(b.getAttribute('data-fix'))];
+      if (!textarea || !it || it.fix == null) return;
+      const v = textarea.value;
+      textarea.value = v.slice(0, it.start) + it.fix + v.slice(it.end);
+      textarea.dispatchEvent(new Event('input'));
+      renderLintResult(container, textarea.value, textarea);
+    }));
+  }
+  function renderLintTab(host) {
+    host.innerHTML =
+      '<div class="card card-flat"><p class="tiny">الصق أي نص تفريغ هنا، أو اكتب من الأول، والتطبيق يقولك درجة امتثال للقواعد السبع وكل ملاحظة ومكانها.</p>' +
+      '<textarea class="ta" id="lintTa" dir="rtl" lang="ar" placeholder="الصق النص هنا…" spellcheck="false"></textarea>' +
+      '<div class="row-even" style="margin-top:10px"><button class="btn btn-primary" id="lintGo" type="button">' + icon('check') + ' دقّق</button></div>' +
+      '<div id="lintOut"></div></div>';
+    $('#lintGo').addEventListener('click', () => renderLintResult($('#lintOut'), $('#lintTa').value, $('#lintTa')));
+  }
+
+  /* ---------------- clips list ---------------- */
+  function renderClips(host) {
+    let filter = 'all';
+    let limit = 15;
+    const clips = DATA.clips;
+    const packIds = [];
+    const packTitles = {};
+    clips.forEach((c) => {
+      if (!c.pack) return;
+      if (packIds.indexOf(c.pack) < 0) packIds.push(c.pack);
+      if (c.packTitle) packTitles[c.pack] = c.packTitle;
+    });
+    const matches = (c) => {
+      if (filter === 'all') return true;
+      if (filter === 'ar' || filter === 'en') return c.lang === filter;
+      if (filter === 'base') return !c.pack;
+      if (filter.indexOf('pack:') === 0) return c.pack === filter.slice(5);
+      return true;
+    };
+    const packLabel = (id) => {
+      const t = packTitles[id];
+      if (!t) return 'حزمة ' + String(id).replace(/\D+/g, '');
+      const short = String(t).split('—')[0].trim();
+      return short.length > 20 ? short.slice(0, 19) + '…' : short;
+    };
+    function draw() {
+      const all = clips.filter(matches);
+      const shown = all.slice(0, limit);
+      const doneCount = clips.filter((c) => state.clips[c.id]).length;
+      const chips = [['all', 'الكل'], ['ar', 'عربي'], ['en', 'English']];
+      if (packIds.length) chips.push(['base', 'الأساسية']);
+      packIds.forEach((id) => chips.push(['pack:' + id, packLabel(id)]));
+      host.innerHTML =
+        '<div class="chips">' +
+        chips.map((f) =>
+          '<button class="chip-btn' + (f[0] === 'en' ? ' chip-en' : '') + '" type="button" data-f="' + esc(f[0]) + '"' + (filter === f[0] ? ' aria-pressed="true"' : '') + '>' + esc(f[1]) + '</button>').join('') +
+        '</div>' +
+        '<p class="tiny" style="margin-bottom:12px">' + doneCount + ' من ' + clips.length + ' مقطع خلصتهم. الصوت مُصنَّع للتدريب، ومش متسجل من ناس حقيقية.</p>' +
+        shown.map((c) => {
+          const rec = state.clips[c.id];
+          return '<button class="clip" type="button" data-id="' + esc(c.id) + '">' +
+            '<span class="clip-ic">' + icon(c.lang === 'en' ? 'keyboard' : 'headphones') + '</span>' +
+            '<span class="clip-body"><b>' + esc(c.title) + '</b><span>' + esc(c.voiceLabel) + ' · ' + Math.round(c.dur) + ' ث</span></span>' +
+            '<span class="clip-badge' + (rec ? '' : ' none') + '">' + (rec ? rec.acc + '%' : 'جديد') + '</span></button>';
+        }).join('') +
+        (all.length > shown.length
+          ? '<button class="btn btn-ghost" id="moreClips" type="button" style="width:100%;margin-top:8px">عرض المزيد (' + (all.length - shown.length) + ')</button>'
+          : '');
+      $$('#sub .chip-btn').forEach((b) => b.addEventListener('click', () => { filter = b.getAttribute('data-f'); limit = 15; draw(); }));
+      $$('#sub .clip').forEach((b) => b.addEventListener('click', () => go('#/train/clip/' + b.getAttribute('data-id'))));
+      const more = $('#moreClips');
+      if (more) more.addEventListener('click', () => { limit += 15; draw(); });
+    }
+    draw();
+  }
+
+
+
+
+  /* ---------------- analytics (modules/analytics.js) ---------------- */
   function analyzeCompat(ref, user, seconds) {
     const A = window.TafreegAnalytics;
     const refT = tokens(ref), usrT = tokens(user);
@@ -537,32 +665,6 @@
     $('#lintGo').addEventListener('click', () => renderLintResult($('#lintOut'), $('#lintTa').value, $('#lintTa')));
   }
 
-  /* ---------------- clips list ---------------- */
-  function renderClips(host) {
-    let filter = 'all';
-    const clips = DATA.clips;
-    function draw() {
-      const shown = clips.filter((c) => filter === 'all' || c.lang === filter);
-      const doneCount = clips.filter((c) => state.clips[c.id]).length;
-      host.innerHTML =
-        '<div class="chips">' +
-        [['all', 'الكل'], ['ar', 'عربي'], ['en', 'English']].map((f) =>
-          '<button class="chip-btn' + (f[0] === 'en' ? ' chip-en' : '') + '" type="button" data-f="' + f[0] + '"' + (filter === f[0] ? ' aria-pressed="true"' : '') + '>' + f[1] + '</button>').join('') +
-        '</div>' +
-        '<p class="tiny" style="margin-bottom:12px">' + doneCount + ' من ' + clips.length + ' مقطع خلصتهم. الصوت مُصنَّع للتدريب، ومش متسجل من ناس حقيقية.</p>' +
-        shown.map((c) => {
-          const rec = state.clips[c.id];
-          return '<button class="clip" type="button" data-id="' + esc(c.id) + '">' +
-            '<span class="clip-ic">' + icon(c.lang === 'en' ? 'keyboard' : 'headphones') + '</span>' +
-            '<span class="clip-body"><b>' + esc(c.title) + '</b><span>' + esc(c.voiceLabel) + ' · ' + c.dur + ' ث</span></span>' +
-            '<span class="clip-badge' + (rec ? '' : ' none') + '">' + (rec ? rec.acc + '%' : 'جديد') + '</span></button>';
-        }).join('');
-      $$('.chip-btn').forEach((b) => b.addEventListener('click', () => { filter = b.getAttribute('data-f'); draw(); }));
-      $$('.clip').forEach((b) => b.addEventListener('click', () => go('#/train/clip/' + b.getAttribute('data-id'))));
-    }
-    draw();
-  }
-
   /* ---------------- clip practice ---------------- */
   VIEWS.clip = function (seg) {
     setTab('train');
@@ -589,7 +691,7 @@
       '<div class="player">' +
       '<div class="player-top">' +
       '<button class="play-btn" id="playBtn" type="button" aria-label="تشغيل (Space)">' + icon('play', 'ic-fill') + '</button>' +
-      '<div class="player-meta"' + (isEn ? ' dir="ltr" style="text-align:left"' : '') + '><b>' + esc(clip.title) + '</b><span>' + esc(clip.voiceLabel) + ' · ' + clip.dur + (isEn ? ' sec' : ' ث') + '</span></div>' +
+      '<div class="player-meta"' + (isEn ? ' dir="ltr" style="text-align:left"' : '') + '><b>' + esc(clip.title) + '</b><span>' + esc(clip.voiceLabel) + ' · ' + Math.round(clip.dur) + (isEn ? ' sec' : ' ث') + '</span></div>' +
       '</div>' +
       '<div class="seek-wrap" id="seekWrap">' +
       '<input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="موضع التشغيل">' +
@@ -765,7 +867,7 @@
       const secs = Math.round(playedSec);
       const sc = analyzeCompat(clip.ref, user, secs);
       const rec = state.clips[clip.id] || { acc: 0, tries: 0, wpm: 0 };
-      const wpm = secs > 15 ? Math.round((sc.userWords / secs) * 60) : 0;
+      const wpm = secs > 15 ? Math.round(((sc.userRawWords || sc.userWords) / secs) * 60) : 0;
       rec.tries++;
       if (sc.acc > (rec.acc || 0)) rec.acc = sc.acc;
       if (wpm > (rec.wpm || 0)) rec.wpm = wpm;
@@ -774,6 +876,7 @@
       state.sessions++;
       pushHistory({ reference: clip.ref, typed: user, seconds: secs, at: Date.now(), clip: clip.id });
       save();
+      try { window.__lastScore = sc; window.__lastTyped = user; } catch (e) { /* debug */ }
       renderResult(host, clip, sc, wpm, secs);
     }
   };
