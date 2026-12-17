@@ -1,6 +1,6 @@
 /* تفريغ service worker — only touches its own caches on this origin */
 const PREFIX = 'tafreeg-';
-const V = PREFIX + 'v1.0.6';
+const V = PREFIX + 'v1.0.7';
 const CORE = [
   './', './index.html', './app.css', './app.js', './modules/rules-linter.js', './modules/analytics.js', './manifest.webmanifest', './door.json',
   './data/app.json', './data/transcribe/rules.json', './data/transcribe/typing.json',
@@ -29,16 +29,17 @@ self.addEventListener('install', (e) => {
         } catch (err) { /* audio precache is best-effort */ }
       }
     } catch (err) { /* no clip list: keep the shell */ }
-    // دروس الفيديو: زيهم زي الصوت، cache-first عشان تشتغل offline
+    // دروس الفيديو: الدرس الأول بس بيتحمّل مع التثبيت عشان كارت «ابدأ» يشتغل offline
+    // فورًا. الباقي بيتحمّل أول ما المستخدم يفتح الدرس (باقة الموبايل) وبعدها cache-first.
     try {
       const lr = await fetch(new Request('data/lessons.json', { cache: 'reload' }));
       const ld = await lr.json();
-      const arr = Array.isArray(ld) ? ld : (ld.lessons || []);
-      for (const lesson of arr) {
+      const arr = (Array.isArray(ld) ? ld : (ld.lessons || [])).slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+      if (arr.length) {
         try {
-          const r = await fetch(new Request(lesson.file, { cache: 'reload' }));
-          if (r && r.ok) await c.put(lesson.file, r);
-        } catch (err) { /* one missing video must not abort the install */ }
+          const r = await fetch(new Request(arr[0].file, { cache: 'reload' }));
+          if (r && r.ok) await c.put(arr[0].file, r);
+        } catch (err) { /* offline on first install: the card still works online */ }
       }
     } catch (err) { /* no lesson list */ }
     await self.skipWaiting();

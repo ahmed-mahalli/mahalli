@@ -837,6 +837,14 @@
   }
 
   /* ---------------- lessons (video) ---------------- */
+  // أي درس بيتفتح بيتحفظ في كاش الـSW مرة واحدة، وبعدها بيشتغل offline.
+  function lessonCached(file) {
+    if (!('caches' in window)) return Promise.resolve(true);
+    return caches.keys().then((keys) => Promise.all(
+      keys.filter((k) => k.indexOf('tafreeg-') === 0).map((k) => caches.open(k).then((c) => c.match(file)))
+    )).then((hits) => hits.some(Boolean)).catch(() => true);
+  }
+
   function lessonList() {
     return (DATA.lessons || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
   }
@@ -851,7 +859,7 @@
     const cta = seen ? '' :
       '<button class="card lesson-cta" id="lessonCta" type="button">' +
       '<span class="lesson-cta-ic">' + icon('play', 'ic-fill') + '</span>' +
-      '<span class="lesson-cta-body"><b>ابدأ بدرس دقيقتين</b><span>' + esc(first.title) + ' · ' + mmss(first.duration) + '</span></span>' +
+      '<span class="lesson-cta-body"><b>ابدأ بالدرس الأول</b><span>' + esc(first.title) + ' · ' + mmss(first.duration) + '</span></span>' +
       '</button>';
     return cta +
       '<button class="card lesson-all" id="lessonsAll" type="button">' +
@@ -906,6 +914,7 @@
       '<h2 style="margin:0 0 4px">' + esc(lesson.title) + '</h2>' +
       '<p class="tiny">الدرس ' + (idx + 1) + ' من ' + list.length + ' · ' + mmss(lesson.duration) +
       (rec.pos > 3 && !rec.watched ? ' · هيكمّل من ' + mmss(rec.pos) : '') + '</p>' +
+      '<p class="tiny" id="offlineLine">بيتحمّل مرة واحدة وبعدها شغال من غير نت.</p>' +
       '<div class="row-even" style="margin-top:10px">' +
       '<button class="btn btn-ghost" id="restartL" type="button">' + icon('replay') + ' من الأول</button>' +
       (nextL ? '<button class="btn btn-primary" id="nextL" type="button">الدرس اللي بعده</button>'
@@ -959,6 +968,15 @@
       else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
       else toast('الشاشة دي مش بتدعم ملء الشاشة، استخدم زرار الفيديو');
     });
+    // تحميل الدرس للكاش مرة واحدة (الباقي مش بيتحمّل غير لما يتفتح)
+    const offLine = $('#offlineLine');
+    lessonCached(lesson.file).then((hit) => {
+      if (hit) { if (offLine) offLine.textContent = 'الدرس متاح من غير نت.'; return; }
+      fetch(lesson.file, { cache: 'reload' }).then(() => {
+        if (offLine) offLine.textContent = 'اتحمّل خلاص — شغال من غير نت.';
+      }).catch(() => { if (offLine) offLine.textContent = 'التحميل محتاج نت، جرّب تاني لما يكون فيه اتصال.'; });
+    });
+
     $('#restartL').addEventListener('click', () => { v.currentTime = 0; v.play().catch(() => { }); });
     const nx = $('#nextL');
     if (nx) nx.addEventListener('click', () => { persist(true); go('#/lesson/' + nextL.id); });
@@ -1050,7 +1068,7 @@
         '<div class="progress-line"><i style="width:' + Math.round((i / words.length) * 100) + '%"></i></div>' +
         '<p class="tiny">كلمة ' + (i + 1) + ' من ' + words.length + ' · صح ' + right + '</p>' +
         '<div class="card"><div class="target" style="text-align:center;font-size:24px">' + esc(w) + '</div>' +
-        '<input class="ta" id="dw" style="min-height:56px" dir="rtl" placeholder="اكتب الكلمة" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+        '<input class="ta" id="dw" style="min-height:56px" dir="auto" placeholder="اكتب الكلمة" autocapitalize="off" autocorrect="off" spellcheck="false">' +
         '<div class="row-even" style="margin-top:10px"><button class="btn btn-ghost" id="skip" type="button">تخطي</button>' +
         '<button class="btn btn-primary" id="okWord" type="button">تحقق</button></div><div id="fb"></div></div>';
       const inp = $('#dw');
