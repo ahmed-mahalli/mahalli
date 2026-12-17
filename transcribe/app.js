@@ -131,6 +131,11 @@
   /* ---------------- data ---------------- */
   const DATA = { app: null, rules: null, typing: null, clips: null };
   async function getJSON(p) {
+    // inside the Android app the files are opened over file://, where fetch() is
+    // blocked: the same JSON ships as a script bundle in that case.
+    if (location.protocol === 'file:' && window.__TAFREEG_DATA__ && window.__TAFREEG_DATA__[p]) {
+      return window.__TAFREEG_DATA__[p];
+    }
     const r = await fetch(p, { cache: 'no-cache' });
     if (!r.ok) throw new Error('fetch failed ' + p);
     return r.json();
@@ -158,10 +163,7 @@
   /* ---------------- audio ---------------- */
   const audio = new Audio();
   audio.preload = 'metadata';
-  const RATES = [0.75, 1, 1.25];
-  let rateIdx = 1;
-  let playerBound = false;
-  function applyRate() { audio.playbackRate = RATES[rateIdx]; }
+  try { window.__tafreegAudio = audio; } catch (e) { /* debug handle */ }
 
   /* ---------------- router ---------------- */
   let currentRoute = [];
@@ -472,61 +474,188 @@
     state.lastClip = clip.id; save();
     setTitle(clip.title, true);
     const isEn = clip.lang === 'en';
+    const speeds = [0.5, 0.75, 1, 1.25, 1.5];
+    let speed = state.speed && speeds.indexOf(state.speed) > -1 ? state.speed : 1;
+    let loopA = null, loopB = null, segStart = 0, startedAt = 0;
+    const draftKey = 'tafreeg.v1.draft.' + clip.id;
 
     audio.src = clip.file;
-    audio.playbackRate = RATES[rateIdx];
+    audio.preload = 'auto';
+    audio.preservesPitch = true;
+    if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
+    audio.webkitPreservesPitch = true;
+    audio.playbackRate = speed;
 
     host.innerHTML =
       '<div class="player">' +
       '<div class="player-top">' +
-      '<button class="play-btn" id="playBtn" type="button" aria-label="تشغيل">' + icon('play', 'ic-fill') + '</button>' +
+      '<button class="play-btn" id="playBtn" type="button" aria-label="تشغيل (Space)">' + icon('play', 'ic-fill') + '</button>' +
       '<div class="player-meta"' + (isEn ? ' dir="ltr" style="text-align:left"' : '') + '><b>' + esc(clip.title) + '</b><span>' + esc(clip.voiceLabel) + ' · ' + clip.dur + (isEn ? ' sec' : ' ث') + '</span></div>' +
-      '<button class="icon-btn" id="rateBtn" type="button" aria-label="السرعة" style="width:auto;padding:0 10px;font-weight:800;font-size:14px">' + RATES[rateIdx] + '×</button>' +
       '</div>' +
+      '<div class="seek-wrap" id="seekWrap">' +
       '<input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="موضع التشغيل">' +
+      '<i class="ab" id="abMark" hidden></i>' +
+      '</div>' +
       '<div class="player-ctrls">' +
       '<span class="time" id="time">0:00 / ' + mmss(clip.dur) + '</span>' +
       '<span style="flex:1"></span>' +
-      '<button class="icon-btn" id="backBtn5" type="button" aria-label="رجوع ٥ ثواني" title="رجوع ٥ ثواني">' + icon('replay') + '</button>' +
+      '<button class="icon-btn" id="backBtn5" type="button" aria-label="رجوع ٥ ثواني (Shift+R)" title="رجوع ٥ ثواني">' + icon('replay') + '</button>' +
+      '</div>' +
+      '<div class="speeds" role="group" aria-label="سرعة التشغيل">' +
+      speeds.map((s) => '<button class="speed' + (s === speed ? ' on' : '') + '" type="button" data-s="' + s + '">' + s + '×</button>').join('') +
+      '</div>' +
+      '<div class="loopbar">' +
+      '<button class="btn btn-ghost btn-sm" id="setA" type="button">تحديد أ</button>' +
+      '<button class="btn btn-ghost btn-sm" id="setB" type="button">تحديد ب</button>' +
+      '<button class="btn btn-quiet btn-sm" id="clearAB" type="button" hidden>إلغاء التكرار</button>' +
+      '<span class="loop-state" id="loopState">مفيش تكرار</span>' +
       '</div></div>' +
       '<textarea class="ta" id="ta" ' + (isEn ? 'dir="ltr" lang="en"' : 'dir="rtl" lang="ar"') +
       ' placeholder="' + (isEn ? 'Type what you hear…' : 'اكتب اللي سمعته…') + '" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>' +
       (clip.hint ? '<p class="tiny"' + (isEn ? ' dir="ltr" style="text-align:left"' : '') + ' style="margin:8px 0 0">' + esc(clip.hint) + '</p>' : '') +
-      '<div class="row-even" style="margin-top:12px"><button class="btn btn-ghost" id="clearBtn" type="button">' + icon('x') + ' مسح</button>' +
+      '<p class="tiny save-line" id="saveLine"></p>' +
+      '<div class="row-even"><button class="btn btn-ghost" id="clearBtn" type="button">' + icon('x') + ' مسح</button>' +
       '<button class="btn btn-primary" id="checkBtn" type="button">' + icon('check') + ' صحّح</button></div>' +
+      '<div class="keys">' +
+      '<span><b>Space</b> تشغيل / إيقاف</span><span><b>R</b> تكرار من آخر نقطة بداية</span>' +
+      '<span><b>Shift+R</b> رجوع ٥ ثواني</span><span><b>Enter</b> تصحيح</span>' +
+      '<span><b>Ctrl+Enter</b> المقطع اللي بعده</span><span><b>Esc</b> مسح</span>' +
+      '</div>' +
       '<div id="cResult"></div>';
 
-    const playBtn = $('#playBtn'), seek = $('#seek'), time = $('#time');
-    let startedAt = 0;
+    const playBtn = $('#playBtn'), seek = $('#seek'), time = $('#time'), ta = $('#ta');
+    const saveLine = $('#saveLine'), abMark = $('#abMark'), loopState = $('#loopState');
 
-    playBtn.addEventListener('click', () => {
+    // restore an autosaved draft
+    let draft = null;
+    try { draft = localStorage.getItem(draftKey); } catch (e) { draft = null; }
+    if (draft) {
+      ta.value = draft;
+      saveLine.textContent = 'رجّعتلك المسودة اللي كنت بتكتبها.';
+    }
+
+    let saveT = 0;
+    ta.addEventListener('input', () => {
+      clearTimeout(saveT);
+      saveT = setTimeout(() => {
+        try {
+          localStorage.setItem(draftKey, ta.value);
+          const d = new Date();
+          saveLine.textContent = 'مسودة محفوظة تلقائيًا · ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        } catch (e) { /* storage blocked */ }
+      }, 500);
+    });
+
+    function setPlayIcon() {
+      playBtn.innerHTML = audio.paused ? icon('play', 'ic-fill') : icon('pause', 'ic-fill');
+      playBtn.setAttribute('aria-label', audio.paused ? 'تشغيل (Space)' : 'إيقاف مؤقت (Space)');
+    }
+    function toggle() {
       if (audio.paused) {
         if (!startedAt) startedAt = Date.now();
+        if (!segStart || Math.abs(audio.currentTime - segStart) > 0.5) segStart = audio.currentTime;
         audio.play().catch(() => toast('مش عارف أشغّل الصوت، جرّب تاني'));
       } else audio.pause();
-    });
-    audio.addEventListener('play', () => { playBtn.innerHTML = icon('pause', 'ic-fill'); playBtn.setAttribute('aria-label', 'إيقاف مؤقت'); });
-    audio.addEventListener('pause', () => { playBtn.innerHTML = icon('play', 'ic-fill'); playBtn.setAttribute('aria-label', 'تشغيل'); });
+    }
+    function drawAB() {
+      const clear = $('#clearAB');
+      if (loopA == null) {
+        abMark.hidden = true;
+        loopState.textContent = 'مفيش تكرار';
+        if (clear) clear.hidden = true;
+        return;
+      }
+      if (clear) clear.hidden = false;
+      if (loopB == null) {
+        abMark.hidden = true;
+        loopState.textContent = 'أ عند ' + mmss(loopA) + ' — حدد ب';
+        return;
+      }
+      loopState.textContent = 'تكرار من ' + mmss(loopA) + ' لـ ' + mmss(loopB);
+      if (audio.duration) {
+        const from = loopA / audio.duration, to = loopB / audio.duration;
+        abMark.style.right = (from * 100) + '%';
+        abMark.style.width = Math.max(0.5, (to - from) * 100) + '%';
+        abMark.hidden = false;
+      } else {
+        abMark.hidden = true;
+      }
+    }
+    function setA() {
+      loopA = Math.max(0, Math.round(audio.currentTime * 10) / 10);
+      if (loopB != null && loopB <= loopA + 0.3) loopB = null;
+      drawAB();
+      toast('أ عند ' + mmss(loopA));
+    }
+    function setB() {
+      if (loopA == null) { toast('حدد أ الأول'); return; }
+      const t = Math.round(audio.currentTime * 10) / 10;
+      if (t <= loopA + 0.3) { toast('ب لازم تكون بعد أ'); return; }
+      loopB = t; drawAB(); toast('التكرار شغال من ' + mmss(loopA) + ' لـ ' + mmss(loopB));
+    }
+    function clearAB() { loopA = null; loopB = null; drawAB(); $('#clearAB').hidden = true; toast('اتلغى التكرار'); }
+
+    playBtn.addEventListener('click', toggle);
+    audio.addEventListener('play', () => { setPlayIcon(); if (!segStart) segStart = audio.currentTime; });
+    audio.addEventListener('pause', setPlayIcon);
     audio.addEventListener('timeupdate', () => {
+      if (loopA != null && loopB != null && audio.currentTime >= loopB) { audio.currentTime = loopA; return; }
       if (!audio.duration) return;
       seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
       time.textContent = mmss(audio.currentTime) + ' / ' + mmss(audio.duration);
     });
-    audio.addEventListener('ended', () => { seek.value = '0'; });
+    audio.addEventListener('ended', () => { seek.value = '0'; segStart = 0; setPlayIcon(); });
     seek.addEventListener('input', () => {
       if (audio.duration) audio.currentTime = (Number(seek.value) / 1000) * audio.duration;
     });
-    $('#rateBtn').addEventListener('click', () => {
-      rateIdx = (rateIdx + 1) % RATES.length;
-      applyRate();
-      $('#rateBtn').textContent = RATES[rateIdx] + '×';
+    $$('.speed').forEach((b) => b.addEventListener('click', () => {
+      speed = Number(b.getAttribute('data-s'));
+      state.speed = speed; save();
+      audio.playbackRate = speed;
+      $$('.speed').forEach((x) => x.classList.toggle('on', Number(x.getAttribute('data-s')) === speed));
+    }));
+    $('#setA').addEventListener('click', setA);
+    $('#setB').addEventListener('click', setB);
+    $('#clearAB').addEventListener('click', clearAB);
+    $('#backBtn5').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 5); segStart = audio.currentTime; });
+    $('#clearBtn').addEventListener('click', () => {
+      ta.value = ''; $('#cResult').innerHTML = ''; saveLine.textContent = '';
+      try { localStorage.removeItem(draftKey); } catch (e) { }
+      ta.focus();
     });
-    $('#backBtn5').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 5); });
-    $('#clearBtn').addEventListener('click', () => { $('#ta').value = ''; $('#cResult').innerHTML = ''; $('#ta').focus(); });
     $('#checkBtn').addEventListener('click', check);
 
+    function nextClip() {
+      const idx = DATA.clips.indexOf(clip);
+      const next = DATA.clips[(idx + 1) % DATA.clips.length];
+      go('#/train/clip/' + next.id);
+    }
+
+    function onKey(e) {
+      const typing = e.target === ta || (e.target && e.target.tagName === 'TEXTAREA');
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); nextClip(); return; }
+      if (typing) {
+        if (e.key === 'Enter') { e.preventDefault(); check(); }
+        else if (e.key === 'Escape') { e.preventDefault(); $('#clearBtn').click(); }
+        return;
+      }
+      if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); toggle(); }
+      else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        if (e.shiftKey) { audio.currentTime = Math.max(0, audio.currentTime - 5); segStart = audio.currentTime; }
+        else { audio.currentTime = segStart || 0; audio.play().catch(() => { }); }
+      } else if (e.key === 'Enter') { e.preventDefault(); check(); }
+      else if (e.key === 'Escape') { e.preventDefault(); $('#clearBtn').click(); }
+    }
+    document.addEventListener('keydown', onKey);
+    const cleanup = () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('hashchange', cleanup, { once: true });
+
+    drawAB();
+    setPlayIcon();
+
     function check() {
-      const user = $('#ta').value.trim();
+      const user = ta.value.trim();
       if (user.length < 3) { toast('اكتب حاجة الأول'); return; }
       audio.pause();
       const sc = scoreTranscription(clip.ref, user);

@@ -258,3 +258,17 @@ hr{border:0; border-top:1px solid var(--line-2); margin:16px 0}
 [hidden]{display:none !important}
 
 .counts,.meter,.stats,.row-even,.player-ctrls{direction:rtl}
+
+/* v2: player controls */
+.seek-wrap{position:relative; margin:2px 0 10px}
+.seek-wrap .seek{margin:0; display:block}
+.seek-wrap .ab{position:absolute; top:-1px; height:9px; background:rgba(217,155,40,.4); border-inline:2px solid var(--accent); border-radius:4px; pointer-events:none}
+.speeds{display:flex; gap:6px; margin:10px 0 8px; direction:rtl}
+.speed{flex:1; min-height:40px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink-2); font:inherit; font-weight:700; font-size:13.5px; cursor:pointer}
+.speed.on{background:var(--brand); border-color:var(--brand); color:#fff}
+.loopbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.loopbar .btn{width:auto; flex:none}
+.loop-state{font-size:12.5px; color:var(--muted); margin-inline-start:auto}
+.keys{display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin-top:14px; font-size:12.5px; color:var(--muted); line-height:1.7}
+.keys b{display:inline-block; background:#eef1f2; color:var(--ink-2); border-radius:6px; padding:1px 6px; font-size:12px; direction:ltr}
+.save-line{min-height:18px; margin:6px 0 0; color:var(--brand-2)}
