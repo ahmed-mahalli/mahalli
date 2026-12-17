@@ -229,8 +229,16 @@
    * ------------------------------------------------------------------ */
   function punctList(text) {
     var out = [];
+    var src = String(text || '');
     var re = /[،,.؟?:!؛]/g, m;
-    while ((m = re.exec(text))) out.push({ ch: m[0], at: m.index, kind: PUNCT[m[0]] || 'period' });
+    while ((m = re.exec(src))) {
+      // النقطة جوه رقم (27.25%) مش علامة ترقيم
+      if (m[0] === '.') {
+        var before = src.charAt(m.index - 1), after = src.charAt(m.index + 1);
+        if (/[0-9\u0660-\u0669]/.test(before) && /[0-9\u0660-\u0669]/.test(after)) continue;
+      }
+      out.push({ ch: m[0], at: m.index, kind: PUNCT[m[0]] || 'period' });
+    }
     return out;
   }
 
