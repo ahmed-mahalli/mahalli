@@ -72,12 +72,13 @@
     s = s.replace(/[\u066C\u060C,٬](?=\d{3}(?:\D|$))/g, '');
     s = s.replace(/(\d)\.(\d)/g, '$1\u0001$2');
     s = s.replace(/(\d)\s*[%٪]/g, '$1\u0002');
+    s = s.replace(/(\d):(\d)/g, '$1\u0003$2');   // وقت 4:30 مش ترقيم
     s = s.replace(TASHKEEL_RE, '');
     s = s.replace(/[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF]/g, function (c) {
       return LETTER_MAP[c] || c;
     });
     s = s.replace(PUNCT_RE, ' ');
-    s = s.replace(/\u0001/g, '.').replace(/\u0002/g, '%');
+    s = s.replace(/\u0001/g, '.').replace(/\u0002/g, '%').replace(/\u0003/g, ':');
     s = s.replace(/\s+/g, ' ').trim();
     return s;
   }
@@ -431,10 +432,46 @@
    * كل عنصر: {date|timestamp|createdAt, accuracy?, wpm?, counts?, details?, reference?, typed?, durationMs?}
    * لو العنصر فيه reference/typed من غير تحليل، بيتحلل تلقائيًا.
    */
+  // أدوار المتحدثين اللي بتظهر كلافتة في مقاطع الحوار — مش كلمات للتدريب
+  var ROLE_WORDS = ('الموظف الموظفة العميل العميلة البائع البائعة المدير المديرة الفني الفنية ' +
+    'المريض المريضة الطالب الطالبة الضيف الضيفة المتحدث المتحدثة المتقدم المتقدمة ' +
+    'المصري المصري مقدم مذيعة المذيع الدكتور الدكتورة المهندس المحاسب السكرتير السكرتيرة ' +
+    'الممرض الممرضة الطبيب مدير موظف صاحب صاحبة العم مهندس دكتور').split(/\s+/);
+  var ROLE_SET = Object.create(null);
+  ROLE_WORDS.forEach(function (w) { if (w) ROLE_SET[w] = 1; });
+
+  /** أسماء المتحدثين المكتوبة كلافتة (سطر يبدأ بـ«اسم:») */
+  function speakerLabels(history) {
+    var out = Object.create(null);
+    (history || []).forEach(function (h) {
+      var ref = h && h.reference;
+      if (!ref) return;
+      String(ref).split('\n').forEach(function (line) {
+        var m = line.match(/^\s*([^:\n]{2,20}):/);
+        if (!m) return;
+        m[1].trim().split(/\s+/).forEach(function (w) {
+          var k = normalize(w);
+          if (k) out[k] = 1;
+        });
+      });
+    });
+    return out;
+  }
+
+  /** هل دي كلمة رقمية أو وقت (مش كلمة تدريب)؟ */
+  function isNumberish(w) {
+    var k = (w && w.key) || '', raw = (w && w.word) || '';
+    if (/^[nt]\d/.test(k)) return true;                       // n:1250 / t:270 بعد التطبيع
+    if (/^[nt]:/.test(raw)) return true;
+    if (/^\d+(?:[.,]\d+)?%?$/.test(raw.trim())) return true;  // رقم صريح
+    return false;
+  }
+
   function aggregate(history) {
     var list = Array.isArray(history) ? history.filter(Boolean) : [];
     var errorTypes = { missing: 0, extra: 0, spelling: 0, wrong: 0, correct: 0 };
     var wordStats = Object.create(null);
+    var labels = speakerLabels(list);
     var accs = [], wpms = [], trend = [];
     var daySet = Object.create(null);
 
@@ -511,6 +548,12 @@
 
     // الوزن = عدد الغلطات × طول الكلمة: كلمة طويلة بغلطة أهم من أداة قصيرة بتتكرر
     var weakestWords = Object.keys(wordStats).map(function (k) { return wordStats[k]; })
+      .filter(function (w) {
+        if (!w || !w.key) return false;
+        if (isNumberish(w)) return false;                       // أرقام مش كلمات تدريب
+        if (labels[w.key] || ROLE_SET[w.key]) return false;     // أسماء المتحدثين
+        return true;
+      })
       .map(function (w) { w.weight = w.misses * Math.min(12, w.key.length); return w; })
       .sort(function (a, b) { return b.weight - a.weight || b.misses - a.misses || a.key.localeCompare(b.key); })
       .slice(0, 20)
@@ -571,7 +614,13 @@
 
     var seen = Object.create(null);
     var picked = [];
-    var src = Array.isArray(weakestWords) ? weakestWords : [];
+    var src = (Array.isArray(weakestWords) ? weakestWords : []).filter(function (w) {
+      var raw = (w && (w.norm || w.word)) || '';
+      var k = normalize(raw);
+      if (!k) return false;
+      if (isNumberish({ key: k, word: raw })) return false;
+      return !ROLE_SET[k];
+    });
 
     for (var i = 0; i < src.length && picked.length < limit; i++) {
       var item = src[i];

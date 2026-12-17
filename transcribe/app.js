@@ -549,6 +549,7 @@
     const matches = (c) => {
       if (filter === 'all') return true;
       if (filter === 'ar' || filter === 'en') return c.lang === filter;
+      if (filter === 'fast') return (c.tags || []).indexOf('fast') > -1;
       if (filter === 'base') return !c.pack;
       if (filter.indexOf('pack:') === 0) return c.pack === filter.slice(5);
       return true;
@@ -564,6 +565,7 @@
       const shown = all.slice(0, limit);
       const doneCount = clips.filter((c) => state.clips[c.id]).length;
       const chips = [['all', 'الكل'], ['ar', 'عربي'], ['en', 'English']];
+      if (clips.some((c) => (c.tags || []).indexOf('fast') > -1)) chips.push(['fast', 'سريع']);
       if (packIds.length) chips.push(['base', 'الأساسية']);
       packIds.forEach((id) => chips.push(['pack:' + id, packLabel(id)]));
       host.innerHTML =
@@ -707,6 +709,9 @@
       '<div class="speeds" role="group" aria-label="سرعة التشغيل">' +
       speeds.map((s) => '<button class="speed' + (s === speed ? ' on' : '') + '" type="button" data-s="' + s + '">' + s + '×</button>').join('') +
       '</div>' +
+      ((clip.tags || []).indexOf('fast') > -1
+        ? '<p class="tiny fast-note" style="margin:6px 0 0">' + (isEn ? 'This clip is faster than average. Try 0.75× if you need to.' : 'المقطع ده أسرع من المتوسط — لو لقيته صعب جرّب 0.75×.') + '</p>'
+        : '') +
       '<div class="loopbar">' +
       '<button class="btn btn-ghost btn-sm" id="setA" type="button">تحديد أ</button>' +
       '<button class="btn btn-ghost btn-sm" id="setB" type="button">تحديد ب</button>' +

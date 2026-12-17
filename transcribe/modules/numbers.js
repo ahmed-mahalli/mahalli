@@ -135,6 +135,7 @@
   function readWords(keys, start, noScale) {
     var total = 0, cur = 0, i = start, used = 0;
     var kinds = [];
+    var lastWasScale = false;
     while (i < keys.length) {
       var k = keys[i];
       if (!k) { i++; continue; }
@@ -148,8 +149,9 @@
         var mult = S[k];
         if (mult >= 1e6) { total += (cur || 1) * mult; }
         else if (mult === 2000) { total += 2000; }
+        else if (cur === 0 && lastWasScale) { total = (total || 1) * 1000; }  // «ألف ألف» = مليون
         else { total += (cur || 1) * 1000; }
-        cur = 0; kinds.push('scale');
+        cur = 0; lastWasScale = true; kinds.push('scale');
         i++; used++;
         continue;
       }
@@ -157,13 +159,14 @@
         // «سبعة مئة» = 7×100، لكن «مئة» لوحدها = 100
         if (cur >= 1 && cur <= 9) cur = cur * H[k];
         else cur += H[k];
-        kinds.push('hundred');
+        kinds.push('hundred'); lastWasScale = false;
         i++; used++;
         continue;
       }
       var v = (k in U) ? U[k] : (k in T) ? T[k] : (k in TEN) ? TEN[k] : undefined;
       if (v === undefined) break;
       cur += v;
+      lastWasScale = false;
       kinds.push((k in U) ? 'unit' : (k in T) ? 'teen' : 'ten');
       i++; used++;
     }
@@ -177,45 +180,52 @@
    */
   function keysOfWords(rawWords) {
     var keys = rawWords.map(keyOf);
-    var p = readWords(keys, 0);
-    if (!p) return null;
-    var value = p.value;
-    var i = p.next;
-    var kinds = p.kinds.slice();
-    var timeAlt = null;
-
-    // كسر بعد فاصلة
-    if (i < keys.length && keys[i] in DEC) {
-      var fstart = i + 1;
-      var f = readWords(keys, fstart, true);
-      if (!f) return null;
-      // «فاصلة صفر خمسة» = 0.05 (أرقام متتابعة)
-      var ftoks = [];
-      for (var q = fstart; q < f.next; q++) {
-        var kk = keys[q];
-        if (!kk || kk === 'و') continue;
-        if (kk.charAt(0) === 'و' && kk.length > 2) kk = kk.slice(1);
-        ftoks.push(kk);
+    if (!keys.length) return null;
+    var value, i, kinds;
+    var bareFrac = false;
+    if (keys[0] in FR) {
+      // «نص» أو «ربع» لوحدهم
+      value = FR[keys[0]];
+      bareFrac = true;
+      kinds = ['frac'];
+      i = 1;
+      if (i < keys.length && keys[i] === 'و' && i + 1 < keys.length && keys[i + 1] in FR) {
+        value += FR[keys[i + 1]]; i += 2;
       }
-      var allDigits = ftoks.length > 1 && ftoks.every(function (x) { return (x in U) && U[x] >= 0 && U[x] <= 9; });
-      var frac;
-      if (allDigits) {
-        frac = parseFloat('0.' + ftoks.map(function (x) { return U[x]; }).join(''));
-      } else {
-        frac = f.value / Math.pow(10, digitsOf(f.value));
+    } else {
+      var p = readWords(keys, 0);
+      if (!p) return null;
+      value = p.value;
+      i = p.next;
+      kinds = p.kinds.slice();
+      // كسر بعد فاصلة
+      if (i < keys.length && keys[i] in DEC) {
+        var fstart = i + 1;
+        var f = readWords(keys, fstart, true);
+        if (!f) return null;
+        var ftoks = [];
+        for (var q = fstart; q < f.next; q++) {
+          var kk = keys[q];
+          if (!kk || kk === 'و') continue;
+          if (kk.charAt(0) === 'و' && kk.length > 2) kk = kk.slice(1);
+          ftoks.push(kk);
+        }
+        var allDigits = ftoks.length > 1 && ftoks.every(function (x) { return (x in U) && U[x] >= 0 && U[x] <= 9; });
+        var frac = allDigits
+          ? parseFloat('0.' + ftoks.map(function (x) { return U[x]; }).join(''))
+          : f.value / Math.pow(10, digitsOf(f.value));
+        value = value + frac;
+        i = f.next;
+        kinds = kinds.concat(f.kinds);
+        if (i < keys.length && keys[i] in S) { value = value * S[keys[i]]; i++; }
       }
-      value = value + frac;
-      i = f.next;
-      kinds = kinds.concat(f.kinds);
-      if (i < keys.length && keys[i] in S) { value = value * S[keys[i]]; i++; }
-    }
-
-    // «ونص» / «وربع»
-    if (i < keys.length) {
-      var fk = keys[i];
-      if (fk === 'و' && i + 1 < keys.length && keys[i + 1] in FR) { value += FR[keys[i + 1]]; i += 2; }
-      else if (fk in FR) { value += FR[fk]; i++; }
-      else if (fk.charAt(0) === 'و' && fk.length > 2 && fk.slice(1) in FR) { value += FR[fk.slice(1)]; i++; }
+      // «ونص» / «وربع»
+      if (i < keys.length) {
+        var fk = keys[i];
+        if (fk === 'و' && i + 1 < keys.length && keys[i + 1] in FR) { value += FR[keys[i + 1]]; i += 2; }
+        else if (fk in FR) { value += FR[fk]; i++; }
+        else if (fk.charAt(0) === 'و' && fk.length > 2 && fk.slice(1) in FR) { value += FR[fk.slice(1)]; i++; }
+      }
     }
 
     // نسبة
@@ -224,23 +234,28 @@
     else if (i + 1 < keys.length && keys[i] === 'في' && keys[i + 1] in PCT) { pct = true; i += 2; }
     if (i !== keys.length) return null;
 
-    // وقت بالكلمات: «أربعة وتلاتين» = 4:30، «أربعة ونص» = 4:30
-    var whole = Math.floor(value);
-    var fracPart = Math.round((value - whole) * 100) / 100;
-    if (!pct) {
-      if (whole >= 1 && whole <= 12 && fracPart === 0.5) timeAlt = tKey(whole * 60 + 30);
-      else if (whole >= 1 && whole <= 12 && fracPart === 0.25) timeAlt = tKey(whole * 60 + 15);
-      else if (whole >= 1 && whole <= 12 && fracPart === 0.75) timeAlt = tKey(whole * 60 + 45);
-      else if (fracPart === 0 && kinds.length === 2 && kinds[0] === 'unit' && kinds[1] === 'ten') {
-        // «أربعة وتلاتين» = 4 + 30 = 34، وقراءتها كوقت 4:30
-        var ones = value % 10;
-        var tensPart = value - ones;
-        if (ones >= 1 && ones <= 9 && tensPart >= 10 && tensPart <= 50) timeAlt = tKey(ones * 60 + tensPart);
+    var out = ['n:' + trimNum(value) + (pct ? '%' : '')];
+
+    // كسر لوحده: «ربع» ممكن تكون 0.25 أو 25%
+    if (bareFrac && !pct && value > 0 && value < 1) out.push('n:' + trimNum(value * 100) + '%');
+
+    // وقت بالكلمات: «أربعة وتلاتين» = 4:30، «اتناشر وخمسة وأربعين» = 12:45، «أربعة ونص» = 4:30
+    if (!pct && !bareFrac) {
+      var whole = Math.floor(value);
+      var fracPart = Math.round((value - whole) * 100) / 100;
+      if (whole >= 1 && whole <= 12 && fracPart === 0.5) out.push(tKey(whole * 60 + 30));
+      else if (whole >= 1 && whole <= 12 && fracPart === 0.25) out.push(tKey(whole * 60 + 15));
+      else if (whole >= 1 && whole <= 12 && fracPart === 0.75) out.push(tKey(whole * 60 + 45));
+      else if (fracPart === 0 && kinds.length >= 2 && (kinds[0] === 'unit' || kinds[0] === 'teen')) {
+        var firstTok = keys[0];
+        if (firstTok && firstTok.charAt(0) === 'و' && firstTok.length > 2) firstTok = firstTok.slice(1);
+        var first = (firstTok in U) ? U[firstTok] : (firstTok in T ? T[firstTok] : null);
+        if (first !== null && first >= 1 && first <= 12) {
+          var rest = value - first;
+          if (rest >= 1 && rest <= 59) out.push(tKey(first * 60 + rest));
+        }
       }
     }
-
-    var out = ['n:' + trimNum(value) + (pct ? '%' : '')];
-    if (timeAlt) out.push(timeAlt);
     return out;
   }
 
