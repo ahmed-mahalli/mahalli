@@ -970,12 +970,17 @@
     });
     // تحميل الدرس للكاش مرة واحدة (الباقي مش بيتحمّل غير لما يتفتح)
     const offLine = $('#offlineLine');
-    lessonCached(lesson.file).then((hit) => {
-      if (hit) { if (offLine) offLine.textContent = 'الدرس متاح من غير نت.'; return; }
-      fetch(lesson.file, { cache: 'reload' }).then(() => {
-        if (offLine) offLine.textContent = 'اتحمّل خلاص — شغال من غير نت.';
-      }).catch(() => { if (offLine) offLine.textContent = 'التحميل محتاج نت، جرّب تاني لما يكون فيه اتصال.'; });
-    });
+    if (location.protocol === 'file:') {
+      // جوه الـAPK الفيديو ملف محلي أصلاً: مفيش تحميل ولا كاش
+      if (offLine) offLine.textContent = 'الدرس متاح من غير نت.';
+    } else {
+      lessonCached(lesson.file).then((hit) => {
+        if (hit) { if (offLine) offLine.textContent = 'الدرس متاح من غير نت.'; return; }
+        fetch(lesson.file, { cache: 'reload' }).then(() => {
+          if (offLine) offLine.textContent = 'اتحمّل خلاص — شغال من غير نت.';
+        }).catch(() => { if (offLine) offLine.textContent = 'التحميل محتاج نت، جرّب تاني لما يكون فيه اتصال.'; });
+      });
+    }
 
     $('#restartL').addEventListener('click', () => { v.currentTime = 0; v.play().catch(() => { }); });
     const nx = $('#nextL');
@@ -1209,6 +1214,8 @@
     window.addEventListener('hashchange', render);
     if (!location.hash) location.hash = '#/home';
     render();
+    // علامة إن الصفحة فتحت فعلًا — مستقلة عن الشاشة اللي المستخدم واقف عليها
+    document.documentElement.setAttribute('data-ready', '1');
     showFirstRun();
   }
 

@@ -1,6 +1,6 @@
 /* تفريغ service worker — only touches its own caches on this origin */
 const PREFIX = 'tafreeg-';
-const V = PREFIX + 'v1.0.7';
+const V = PREFIX + 'v1.0.8';
 const CORE = [
   './', './index.html', './app.css', './app.js', './modules/rules-linter.js', './modules/analytics.js', './manifest.webmanifest', './door.json',
   './data/app.json', './data/transcribe/rules.json', './data/transcribe/typing.json',
