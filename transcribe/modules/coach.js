@@ -232,33 +232,57 @@
   /* ------------------------------------------------------------------ *
    * بحث
    * ------------------------------------------------------------------ */
+  // كلمات وظيفية مش بتدل على قاعدة — استبعادها بيخلي النتايج أدق
+  var STOP = {};
+  ('من في على عن مع ولا او و اللي انا انت هو هي ما لا ان إن ازاي إزاي ايه إيه اعمل أعمل فيه بتاع يعني امتى إمتى هل يا كده برضه كمان لو عشان ازاى').split(' ')
+    .forEach(function (w) { STOP[w] = 1; });
+
+  function bare(w) { return String(w).replace(/^\u0627\u0644/, ''); }
+  function flat(s) { return String(s).split(' ').map(bare).join(' '); }
+
   function search(query, limit) {
     var q = norm(query);
     var rq = rawNorm(query);
     if (!q && !rq) return [];
-    var words = q.split(' ').filter(function (w) { return w.length > 1; });
-    var scored = RULES.map(function (r) {
-      var hay = norm(r.title + ' ' + r.summary + ' ' + r.detail + ' ' + (r.keys || []).join(' ') + ' ' + (r.examples || []).join(' '));
+    var words = q.split(' ').filter(function (w) { return w.length > 1 && !STOP[w]; }).map(bare);
+    var hays = RULES.map(function (r) {
+      return flat(norm(r.title + ' ' + r.summary + ' ' + r.detail + ' ' + (r.keys || []).join(' ') + ' ' + (r.examples || []).join(' ')));
+    });
+    // كلمة موجودة في نص معظم القواعد مش بتدل على حاجة — وزنها بيقل كل ما تنتشر
+    var dfs = {};
+    words.forEach(function (w) {
+      dfs[w] = hays.reduce(function (n, h) { return n + (h.indexOf(w) > -1 ? 1 : 0); }, 0);
+    });
+    var scored = RULES.map(function (r, i) {
+      var hay = hays[i];
+      var ntitle = flat(norm(r.title));
       var rhay = rawNorm(r.title + ' ' + (r.keys || []).join(' ') + ' ' + r.summary);
       var s = 0;
-      if (q && norm(r.title).indexOf(q) > -1) s += 10;
-      if (q && hay.indexOf(q) > -1) s += 6;
+      if (q && ntitle.indexOf(flat(q)) > -1) s += 10;
+      if (q && hay.indexOf(flat(q)) > -1) s += 6;
       if (rq && rhay.indexOf(rq) > -1) s += 9;
       var rtoks = rhay.split(' ');
       rq.split(' ').forEach(function (w) {
-        if (!w) return;
+        if (!w || STOP[w]) return;
         if (w.length === 1) { if (rtoks.indexOf(w) > -1) s += 5; }
-        else if (rtoks.indexOf(w) > -1) s += 3;
+        else if (w.length > 1 && rtoks.indexOf(w) > -1) s += 3;
       });
       words.forEach(function (w) {
-        if (hay.indexOf(w) > -1) s += 3;
-        (r.keys || []).forEach(function (k) { if (norm(k) === w) s += 4; });
+        var df = dfs[w] || 0;
+        if (!df) return;
+        if (df <= 2) s += 6; else if (df <= 5) s += 4; else if (df <= 9) s += 2;
+        if (ntitle.indexOf(w) > -1) s += 6;
+        (r.keys || []).forEach(function (k) { if (bare(norm(k)) === w) s += 4; });
       });
       return { rule: r, score: s };
     }).filter(function (x) { return x.score > 0; });
     scored.sort(function (a, b) { return b.score - a.score; });
-    return scored.slice(0, limit || 3).map(function (x) { return x.rule; });
+    var top = scored[0] ? scored[0].score : 0;
+    var cap = top >= 9 ? 2 : 3;
+    return scored.slice(0, Math.min(limit || 3, cap)).map(function (x) { return x.rule; });
   }
+
+
 
   function byId(id) {
     return RULES.filter(function (r) { return r.id === id; })[0] || null;
