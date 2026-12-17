@@ -132,8 +132,11 @@
   /* ---------------- data ---------------- */
   const DATA = { app: null, rules: null, typing: null, clips: null };
   async function getJSON(p) {
-    // inside the Android app the files are opened over file://, where fetch() is
-    // blocked: the same JSON ships as a script bundle in that case.
+    // الدروس بتيجي من ملف JS مضمّن (lessons-data.js) عشان مفيش fetch عليها خالص،
+    // وباقي البيانات ليها باكدل في نسخة الـAPK.
+    if (p === 'data/lessons.json' && window.__TAFREEG_LESSONS__) {
+      return window.__TAFREEG_LESSONS__;
+    }
     if (location.protocol === 'file:' && window.__TAFREEG_DATA__ && window.__TAFREEG_DATA__[p]) {
       return window.__TAFREEG_DATA__[p];
     }
@@ -1182,6 +1185,8 @@
 
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
+    // جوه الـAPK الملفات بتتخدم من الـassets نفسها، مفيش داعي لـservice worker
+    if (location.hostname === 'appassets.androidplatform.net') return;
     navigator.serviceWorker.register('sw.js').then((reg) => {
       const check = () => {
         if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg);

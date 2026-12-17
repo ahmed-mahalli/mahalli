@@ -1,0 +1,2 @@
+/* مولّد من data/lessons.json — الدروس مضمّنة كسكربت عشان تشتغل من غير أي fetch */
+window.__TAFREEG_LESSONS__={"lessons":[{"id":"l1","order":1,"title":"إزاي تسمع صح","duration":90,"file":"lessons/l1.mp4"},{"id":"l2","order":2,"title":"الاختصارات","duration":60,"file":"lessons/l2.mp4"},{"id":"l3","order":3,"title":"القواعد السبع","duration":120,"file":"lessons/l3.mp4"},{"id":"l4","order":4,"title":"إزاي تعدّي اختبار GoTranscript","duration":90,"file":"lessons/l4.mp4"}]};
