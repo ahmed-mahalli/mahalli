@@ -776,6 +776,44 @@
     }
   };
 
+  // تقرير التصحيح الذكي: درجات لكل فئة + تفسير مختصر لكل غلطة
+  function smartReportHtml(rep) {
+    if (!rep) return '';
+    const bar = (label, v) => (v == null
+      ? '<div class="sm-row"><span>' + label + '</span><div class="bar"><i style="width:0"></i></div><b>—</b></div>'
+      : '<div class="sm-row"><span>' + label + '</span><div class="bar"><i style="width:' + clamp(v, 0, 100) + '%"></i></div><b>' + v + '%</b></div>');
+    const more = (it) => {
+      if (it.kind === 'punctuation') return '';
+      const rest = (it.samples || []).slice(1, 4).map((x) => x.expected || x.got).filter(Boolean);
+      if (!rest.length) return '';
+      const extra = (it.times - 1 - rest.length);
+      return '<span class="sm-more">و' + rest.map((w) => '«' + esc(w) + '»').join(' و') + (extra > 0 ? ' وغيرها' : '') + '</span>';
+    };
+    const issue = (it) => {
+      let side;
+      if (it.kind === 'punctuation') side = '';
+      else if (it.rule === 'missing') side = '<span class="sm-pair">ناقصة: <b>' + esc(it.expected) + '</b></span>';
+      else if (it.rule === 'extra') side = '<span class="sm-pair">زيادة: <s>' + esc(it.got) + '</s></span>';
+      else if (it.expected && it.got) side = '<span class="sm-pair"><s>' + esc(it.got) + '</s> ← <b>' + esc(it.expected) + '</b></span>';
+      else side = '';
+      return '<div class="sm-issue">' +
+        '<div class="sm-issue-top"><b>' + esc(it.ruleName) + '</b>' + (it.times > 1 ? '<span class="sm-times">×' + it.times + '</span>' : '') + side + '</div>' +
+        more(it) +
+        '<p class="sm-exp">' + esc(it.explain) + '</p>' +
+        '<p class="sm-ex">' + esc(it.example) + '</p>' +
+        '</div>';
+    };
+    return '<div class="smart">' +
+      '<div class="sm-head"><b>تقرير التصحيح</b><span class="sm-overall">' + rep.scores.overall + '%</span></div>' +
+      bar('دقة الكلمات', rep.scores.accuracy) +
+      bar('الإملاء', rep.scores.spelling) +
+      bar('الترقيم', rep.scores.punctuation) +
+      bar('السرعة', rep.scores.speed) +
+      (rep.advice.length ? '<ul class="sm-advice">' + rep.advice.map((a) => '<li>' + esc(a) + '</li>').join('') + '</ul>' : '') +
+      (rep.issues.length ? '<div class="sm-issues">' + rep.issues.slice(0, 6).map(issue).join('') + '</div>' : '') +
+      '</div>';
+  }
+
   function renderResult(host, clip, sc, wpm, secs) {
     const refLine = [], usrLine = [];
     const typedText = sc.usrT.map((t) => t.raw).join(' ');
@@ -798,6 +836,13 @@
       if (t.nl) usrLine.push('<br>');
     });
     const box = $('#cResult');
+    const report = (window.TafreegReport && window.TafreegReport.build)
+      ? window.TafreegReport.build(clip.ref, typedText, {
+        seconds: secs,
+        analytics: window.TafreegAnalytics,
+        targetWpm: clip.lang === 'en' ? 50 : 40
+      })
+      : null;
     box.innerHTML =
       '<div class="card" id="resCard" style="margin-top:16px">' +
       '<div class="acc-ring" style="--p:' + sc.acc + '%"><b>' + sc.acc + '%</b><span>دقة</span></div>' +
@@ -808,6 +853,7 @@
       '<div class="count"><b>' + (sc.counts.spell + sc.counts.wrong) + '</b><span>غلط</span></div>' +
       '</div>' +
       (wpm ? '<p class="tiny center">سرعتك في المقطع: <b>' + wpm + '</b> كلمة/دقيقة في ' + mmss(secs) + '</p>' : '') +
+      smartReportHtml(report) +
       '<div class="diff-block"><h4>النص الصح</h4><div class="diff"' + latinDir(clip.ref) + '>' + refLine.join(' ') + '</div></div>' +
       '<div class="diff-block"><h4>اللي كتبته</h4><div class="diff"' + latinDir(typedText) + '>' + usrLine.join(' ') + '</div></div>' +
       '<div class="legend"><span><i style="background:var(--bad-soft)"></i>ناقصة</span><span><i style="background:var(--warn-soft)"></i>إملاء أو زيادة</span><span><i style="background:var(--ok-soft)"></i>صح</span></div>' +
