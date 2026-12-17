@@ -245,9 +245,9 @@
     setTab('train');
     const sub = seg[1] || state.lastModule || 'clips';
     state.lastModule = sub; save();
-    const titles = { rules: 'القواعد السبع', typing: 'تدريب الكتابة', clips: 'مقاطع التفريغ', quiz: 'اختبر نفسك' };
+    const titles = { rules: 'القواعد السبع', typing: 'تدريب الكتابة', clips: 'مقاطع التفريغ', quiz: 'اختبر نفسك', lint: 'تدقيق القواعد' };
     setTitle(titles[sub] || 'التفريغ', true);
-    const tabs = [['rules', 'القواعد', 'book'], ['typing', 'الكتابة', 'keyboard'], ['clips', 'التفريغ', 'headphones']];
+    const tabs = [['rules', 'القواعد', 'book'], ['typing', 'الكتابة', 'keyboard'], ['clips', 'التفريغ', 'headphones'], ['lint', 'تدقيق', 'check']];
     const nav = '<div class="chips">' + tabs.map((t) =>
       '<a class="chip-btn" href="#/train/' + t[0] + '"' + (sub === t[0] ? ' aria-pressed="true"' : '') + '>' + icon(t[2]) + ' ' + t[1] + '</a>').join('') + '</div>';
     const view = $('#view');
@@ -255,6 +255,7 @@
     const host = $('#sub');
     if (sub === 'rules') renderRules(host);
     else if (sub === 'typing') renderTyping(host);
+    else if (sub === 'lint') renderLintTab(host);
     else renderClips(host);
   };
 
@@ -436,6 +437,55 @@
       $('#tResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     draw();
+  }
+
+
+  /* ---------------- rules linter (modules/rules-linter.js) ---------------- */
+  function lintRun(text) {
+    if (!window.RulesLinter || typeof window.RulesLinter.lintTranscript !== 'function') return null;
+    return window.RulesLinter.lintTranscript(text, { verbatim: 'clean' });
+  }
+  function renderLintResult(container, text, textarea) {
+    const res = lintRun(text);
+    if (!res) { container.innerHTML = '<p class="tiny">المدقق مش متحمّل.</p>'; return; }
+    state.lint = { score: res.score, at: Date.now(), issues: res.issues.length };
+    save();
+    const issues = res.issues.slice(0, 60);
+    container.innerHTML =
+      '<div class="card card-flat" style="margin-top:12px">' +
+      '<div class="lint-head"><div class="acc-ring" style="--p:' + res.score + '%"><b>' + res.score + '%</b><span>امتثال</span></div>' +
+      '<div class="lint-sum"><b>' + res.issues.length + ' ملاحظة</b><p class="tiny">' +
+      (res.summary.clean ? 'النص مطابق للقواعد السبع.' : 'دوس على أي ملاحظة يوديك للكلمة في النص، و«طبّق» بيصلّحها لو المدقق عنده تصحيح جاهز.') +
+      '</p></div></div>' +
+      (issues.length ? '<div class="issues">' + issues.map((it, i) =>
+        '<div class="issue" data-i="' + i + '"><span class="sev ' + it.severity + '"></span>' +
+        '<div class="issue-body"><b>' + esc(it.message) + '</b><span class="snip">' + esc(it.snippet) + '</span></div>' +
+        (it.fix != null ? '<button class="btn btn-sm btn-ghost" data-fix="' + i + '" type="button">طبّق</button>' : '') +
+        '</div>').join('') + '</div>' : '') +
+      '<p class="tiny" style="margin-top:10px">ختم [غير مسموع] اقتراحه بيحط 00:00:00 كـplaceholder — لازم تكتب التوقيت الحقيقي من الصوت.</p>' +
+      '</div>';
+    $$('.issue', container).forEach((row) => row.addEventListener('click', (e) => {
+      if (e.target && e.target.getAttribute('data-fix') != null) return;
+      const it = issues[Number(row.getAttribute('data-i'))];
+      if (textarea && it) { textarea.focus(); textarea.setSelectionRange(it.start, it.end); }
+    }));
+    $$('[data-fix]', container).forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const it = issues[Number(b.getAttribute('data-fix'))];
+      if (!textarea || !it || it.fix == null) return;
+      const v = textarea.value;
+      textarea.value = v.slice(0, it.start) + it.fix + v.slice(it.end);
+      textarea.dispatchEvent(new Event('input'));
+      renderLintResult(container, textarea.value, textarea);
+    }));
+  }
+  function renderLintTab(host) {
+    host.innerHTML =
+      '<div class="card card-flat"><p class="tiny">الصق أي نص تفريغ هنا، أو اكتب من الأول، والتطبيق يقولك درجة امتثال للقواعد السبع وكل ملاحظة ومكانها.</p>' +
+      '<textarea class="ta" id="lintTa" dir="rtl" lang="ar" placeholder="الصق النص هنا…" spellcheck="false"></textarea>' +
+      '<div class="row-even" style="margin-top:10px"><button class="btn btn-primary" id="lintGo" type="button">' + icon('check') + ' دقّق</button></div>' +
+      '<div id="lintOut"></div></div>';
+    $('#lintGo').addEventListener('click', () => renderLintResult($('#lintOut'), $('#lintTa').value, $('#lintTa')));
   }
 
   /* ---------------- clips list ---------------- */
@@ -707,6 +757,8 @@
       '<div class="diff-block"><h4>النص الصح</h4><div class="diff">' + refLine.join(' ') + '</div></div>' +
       '<div class="diff-block"><h4>اللي كتبته</h4><div class="diff">' + usrLine.join(' ') + '</div></div>' +
       '<div class="legend"><span><i style="background:var(--bad-soft)"></i>ناقصة</span><span><i style="background:var(--warn-soft)"></i>إملاء أو زيادة</span><span><i style="background:var(--ok-soft)"></i>صح</span></div>' +
+      '<button class="btn btn-ghost" id="lintBtn" type="button" style="margin-top:12px">' + icon('check') + ' دقّق القواعد السبع</button>' +
+      '<div id="lintOut"></div>' +
       '<div class="row-even" style="margin-top:14px"><button class="btn btn-ghost" id="shareC" type="button">' + icon('share') + ' شارك</button>' +
       '<button class="btn btn-primary" id="nextC" type="button">المقطع اللي بعده</button></div>' +
       '<button class="btn btn-quiet" id="retryC" type="button" style="margin-top:6px">' + icon('replay') + ' أعد المقطع</button>' +
@@ -716,6 +768,11 @@
     $('#nextC').addEventListener('click', () => go('#/train/clip/' + next.id));
     $('#retryC').addEventListener('click', () => go('#/train/clip/' + clip.id));
     $('#shareC').addEventListener('click', () => shareCard({ kind: 'clip', acc: sc.acc, counts: sc.counts, wpm: wpm, title: clip.title }));
+    const lintBtn = $('#lintBtn');
+    if (lintBtn) lintBtn.addEventListener('click', () => {
+      const ta = $('#ta');
+      renderLintResult($('#lintOut'), ta ? ta.value : '', ta);
+    });
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -735,6 +792,9 @@
       '<div class="bar-row"><span>أفضل سرعة</span><div class="bar"><i style="width:' + clamp(state.typing.bestWpm, 0, 100) + '%"></i></div><b>' + state.typing.bestWpm + '</b></div>' +
       '<div class="bar-row"><span>أفضل دقة</span><div class="bar"><i style="width:' + state.typing.bestAcc + '%"></i></div><b>' + state.typing.bestAcc + '%</b></div>' +
       '<p class="tiny">هدف كويس للبداية: 40 كلمة/دقيقة بدقة 95% في العربي، و50 في الإنجليزي.</p></div>' +
+      '<div class="card"><h2>تدقيق القواعد</h2>' +
+      (state.lint ? '<div class="bar-row"><span>آخر درجة امتثال</span><div class="bar"><i style="width:' + state.lint.score + '%"></i></div><b>' + state.lint.score + '%</b></div><p class="tiny">' + (state.lint.issues || 0) + ' ملاحظة في آخر نص دقّقته.</p>'
+        : '<p class="tiny">لسه مادقّقتش نص. افتح أي مقطع، صحّح، وبعدها دوس «دقّق القواعد السبع».</p>') + '</div>' +
       '<div class="card"><h2>القواعد</h2>' +
       '<div class="bar-row"><span>أفضل نتيجة</span><div class="bar"><i style="width:' + round((state.quiz.best / DATA.rules.quiz.length) * 100) + '%"></i></div><b>' + state.quiz.best + '/' + DATA.rules.quiz.length + '</b></div>' +
       '<p class="tiny">' + (state.quiz.runs ? 'اختبرت ' + state.quiz.runs + ' مرة.' : 'لسه ماختبرتش نفسك.') + '</p></div>' +

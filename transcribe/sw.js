@@ -1,8 +1,8 @@
 /* تفريغ service worker — only touches its own caches on this origin */
 const PREFIX = 'tafreeg-';
-const V = PREFIX + 'v1.0.2';
+const V = PREFIX + 'v1.0.3';
 const CORE = [
-  './', './index.html', './app.css', './app.js', './manifest.webmanifest', './door.json',
+  './', './index.html', './app.css', './app.js', './modules/rules-linter.js', './manifest.webmanifest', './door.json',
   './data/app.json', './data/transcribe/rules.json', './data/transcribe/typing.json',
   './data/transcribe/clips.json', './data/writing/prompts.json', './data/translation/items.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
