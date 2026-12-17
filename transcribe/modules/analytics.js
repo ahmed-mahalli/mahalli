@@ -345,6 +345,22 @@
   function round1(n) { return Math.round(n * 10) / 10; }
 
   // يقبل أسماء عدّادات الوحدة (correct/missing/...) أو أسماء التطبيق (ok/miss/spell/...)
+  // كلمات وظيفية وأرقام مش بتتدرّب، فمش بتظهر في «أضعف كلماتي».
+  var STOPWORDS = {};
+  ('من في علي الي عن مع هو هي ما لا ده دي اللي كان كانت هذا هذه التي الذي ثم او يا قد كل بعد قبل بس يعني زي عشان لما لو ايه فيه فيها انا احنا هم انه انها ولا الا كما بين عند عندما حتي اذا اي ايضا لكن لكي هناك هنا الان كنت لقد غير ذات ذلك تلك هؤلاء انت انتم هم انهم كده برده طيب').split(' ').forEach(function (w) { STOPWORDS[w] = 1; });
+  ('the a an and or but of to in on at for with is are was were be been it this that these those as by from his her its their he she they we you i not no so if then than there here have has had do does did will would can could should my me him them us our').split(' ').forEach(function (w) { STOPWORDS[w] = 1; });
+
+  function isStopWord(w) {
+    if (!w) return true;
+    if (STOPWORDS[w]) return true;
+    if (w.length < 2) return true;
+    return false;
+  }
+
+  function isNumberWord(w) {
+    return /^[0-9]+$/.test(w);
+  }
+
   function normalizeCounts(raw) {
     var c = raw || {};
     function pick(a, b) {
@@ -398,10 +414,11 @@
         for (var d = 0; d < result.details.length; d++) {
           var det = result.details[d];
           if (!det || det.type === 'correct') continue;
-          var word = det.refWord || det.typedWord || '';
-          if (!word) continue;
-          var key = word;
-          if (!wordStats[key]) wordStats[key] = { word: key, misses: 0, refWord: det.refWord || '', types: {} };
+          var rawWord = det.refWord || det.typedWord || '';
+          if (!rawWord) continue;
+          var key = normalize(rawWord);
+          if (!key || isStopWord(key) || isNumberWord(key)) continue;
+          if (!wordStats[key]) wordStats[key] = { word: det.refWord || rawWord, key: key, misses: 0, types: {} };
           wordStats[key].misses++;
           wordStats[key].types[det.type] = (wordStats[key].types[det.type] || 0) + 1;
         }
@@ -447,10 +464,12 @@
       };
     });
 
+    // الوزن = عدد الغلطات × طول الكلمة: كلمة طويلة بغلطة أهم من أداة قصيرة بتتكرر
     var weakestWords = Object.keys(wordStats).map(function (k) { return wordStats[k]; })
-      .sort(function (a, b) { return b.misses - a.misses || a.word.localeCompare(b.word); })
+      .map(function (w) { w.weight = w.misses * Math.min(12, w.key.length); return w; })
+      .sort(function (a, b) { return b.weight - a.weight || b.misses - a.misses || a.key.localeCompare(b.key); })
       .slice(0, 20)
-      .map(function (w) { return { word: w.word, misses: w.misses, refWord: w.refWord, types: w.types }; });
+      .map(function (w) { return { word: w.word, norm: w.key, misses: w.misses, weight: w.weight, refWord: w.word, types: w.types }; });
 
     // streak: أطول سلسلة أيام متتالية (بتنتهي عند آخر يوم فيه نشاط)
     var streakDays = computeStreak(Object.keys(daySet).sort());

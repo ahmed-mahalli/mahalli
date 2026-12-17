@@ -152,6 +152,14 @@
 
   /* ---------------- toast ---------------- */
   let toastT = 0;
+  // نص لاتيني جوه حاوية RTL بيتقلب ترتيبه، فبنحوّله LTR لما أغلب حروفه لاتينية.
+  function latinDir(text) {
+    const str = String(text || '');
+    const lat = (str.match(/[A-Za-z]/g) || []).length;
+    const ar = (str.match(/[\u0600-\u06FF]/g) || []).length;
+    return lat > ar ? ' dir="ltr" style="text-align:left"' : '';
+  }
+
   function toast(msg) {
     const t = $('#toast');
     t.textContent = msg;
@@ -553,7 +561,7 @@
     const isEn = clip.lang === 'en';
     const speeds = [0.5, 0.75, 1, 1.25, 1.5];
     let speed = state.speed && speeds.indexOf(state.speed) > -1 ? state.speed : 1;
-    let loopA = null, loopB = null, segStart = 0, startedAt = 0;
+    let loopA = null, loopB = null, segStart = 0, playedSec = 0, playTs = 0;
     const draftKey = 'tafreeg.v1.draft.' + clip.id;
 
     audio.src = clip.file;
@@ -627,9 +635,12 @@
       playBtn.innerHTML = audio.paused ? icon('play', 'ic-fill') : icon('pause', 'ic-fill');
       playBtn.setAttribute('aria-label', audio.paused ? 'تشغيل (Space)' : 'إيقاف مؤقت (Space)');
     }
+    // الوقت اللي اتسمع فعلًا: بنعدّ ثواني التشغيل بس، والإيقاف مش بيتحسب.
+    function flushPlay() {
+      if (playTs) { playedSec += (Date.now() - playTs) / 1000; playTs = 0; }
+    }
     function toggle() {
       if (audio.paused) {
-        if (!startedAt) startedAt = Date.now();
         if (!segStart || Math.abs(audio.currentTime - segStart) > 0.5) segStart = audio.currentTime;
         audio.play().catch(() => toast('مش عارف أشغّل الصوت، جرّب تاني'));
       } else audio.pause();
@@ -651,7 +662,8 @@
       loopState.textContent = 'تكرار من ' + mmss(loopA) + ' لـ ' + mmss(loopB);
       if (audio.duration) {
         const from = loopA / audio.duration, to = loopB / audio.duration;
-        abMark.style.right = (from * 100) + '%';
+        abMark.style.insetInlineStart = (from * 100) + '%';
+        abMark.style.insetInlineEnd = 'auto';
         abMark.style.width = Math.max(0.5, (to - from) * 100) + '%';
         abMark.hidden = false;
       } else {
@@ -673,15 +685,15 @@
     function clearAB() { loopA = null; loopB = null; drawAB(); $('#clearAB').hidden = true; toast('اتلغى التكرار'); }
 
     playBtn.addEventListener('click', toggle);
-    audio.addEventListener('play', () => { setPlayIcon(); if (!segStart) segStart = audio.currentTime; });
-    audio.addEventListener('pause', setPlayIcon);
+    audio.addEventListener('play', () => { setPlayIcon(); playTs = Date.now(); if (!segStart) segStart = audio.currentTime; });
+    audio.addEventListener('pause', () => { setPlayIcon(); flushPlay(); });
     audio.addEventListener('timeupdate', () => {
       if (loopA != null && loopB != null && audio.currentTime >= loopB) { audio.currentTime = loopA; return; }
       if (!audio.duration) return;
       seek.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
       time.textContent = mmss(audio.currentTime) + ' / ' + mmss(audio.duration);
     });
-    audio.addEventListener('ended', () => { seek.value = '0'; segStart = 0; setPlayIcon(); });
+    audio.addEventListener('ended', () => { seek.value = '0'; segStart = 0; setPlayIcon(); flushPlay(); });
     seek.addEventListener('input', () => {
       if (audio.duration) audio.currentTime = (Number(seek.value) / 1000) * audio.duration;
     });
@@ -735,7 +747,8 @@
       const user = ta.value.trim();
       if (user.length < 3) { toast('اكتب حاجة الأول'); return; }
       audio.pause();
-      const secs = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
+      flushPlay();
+      const secs = Math.round(playedSec);
       const sc = analyzeCompat(clip.ref, user, secs);
       const rec = state.clips[clip.id] || { acc: 0, tries: 0, wpm: 0 };
       const wpm = secs > 15 ? Math.round((sc.userWords / secs) * 60) : 0;
@@ -753,6 +766,7 @@
 
   function renderResult(host, clip, sc, wpm, secs) {
     const refLine = [], usrLine = [];
+    const typedText = sc.usrT.map((t) => t.raw).join(' ');
     const byRef = {}, byUsr = {};
     sc.ops.forEach((o) => {
       if (o.r != null) byRef[o.r] = o;
@@ -773,7 +787,7 @@
     });
     const box = $('#cResult');
     box.innerHTML =
-      '<div class="card" style="margin-top:16px">' +
+      '<div class="card" id="resCard" style="margin-top:16px">' +
       '<div class="acc-ring" style="--p:' + sc.acc + '%"><b>' + sc.acc + '%</b><span>دقة</span></div>' +
       '<div class="counts">' +
       '<div class="count"><b>' + sc.counts.ok + '</b><span>صح</span></div>' +
@@ -782,8 +796,8 @@
       '<div class="count"><b>' + (sc.counts.spell + sc.counts.wrong) + '</b><span>غلط</span></div>' +
       '</div>' +
       (wpm ? '<p class="tiny center">سرعتك في المقطع: <b>' + wpm + '</b> كلمة/دقيقة في ' + mmss(secs) + '</p>' : '') +
-      '<div class="diff-block"><h4>النص الصح</h4><div class="diff">' + refLine.join(' ') + '</div></div>' +
-      '<div class="diff-block"><h4>اللي كتبته</h4><div class="diff">' + usrLine.join(' ') + '</div></div>' +
+      '<div class="diff-block"><h4>النص الصح</h4><div class="diff"' + latinDir(clip.ref) + '>' + refLine.join(' ') + '</div></div>' +
+      '<div class="diff-block"><h4>اللي كتبته</h4><div class="diff"' + latinDir(typedText) + '>' + usrLine.join(' ') + '</div></div>' +
       '<div class="legend"><span><i style="background:var(--bad-soft)"></i>ناقصة</span><span><i style="background:var(--warn-soft)"></i>إملاء أو زيادة</span><span><i style="background:var(--ok-soft)"></i>صح</span></div>' +
       '<button class="btn btn-ghost" id="lintBtn" type="button" style="margin-top:12px">' + icon('check') + ' دقّق القواعد السبع</button>' +
       '<div id="lintOut"></div>' +
@@ -801,7 +815,16 @@
       const ta = $('#ta');
       renderLintResult($('#lintOut'), ta ? ta.value : '', ta);
     });
-    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // النتيجة بتتفتح تحت الهيدر والمشغّل الثابت، فبننزّل لكارت النتيجة نفسه لحد تحتهم.
+    const card = $('#resCard');
+    if (card) {
+      const player = document.querySelector('.player');
+      const head = document.querySelector('header');
+      const offset = (player ? player.getBoundingClientRect().height : 0) + (head ? head.getBoundingClientRect().height : 56) + 14;
+      const top = card.getBoundingClientRect().top + window.scrollY - offset;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      card.focus && card.setAttribute('tabindex', '-1');
+    } else box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   /* ---------------- progress ---------------- */
@@ -830,8 +853,7 @@
         const bar = (label, n, color) => '<div class="bar-row"><span>' + label + '</span><div class="bar"><i style="width:' + Math.round((n / totalErr) * 100) + '%;background:' + color + '"></i></div><b>' + n + '</b></div>';
         return '<div class="card"><h2>الأداء</h2>' +
           '<div class="stats" style="margin-bottom:10px"><div class="stat"><b>' + (agg.streakDays || 0) + '</b><span>يوم متتابع</span></div>' +
-          '<div class="stat"><b>' + (agg.attempts || 0) + '</b><span>محاولة</span></div>' +
-          '<div class="stat"><b>' + Math.round(agg.avgAccuracy || 0) + '%</b><span>متوسط الدقة</span></div></div>' +
+          '<div class="stat"><b>' + (agg.attempts || 0) + '</b><span>محاولة</span></div></div>' +
           (trend.length > 1 ? '<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-label="تطور الدقة"><polyline points="' + pts + '" fill="none" stroke="var(--brand)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><p class="tiny">آخر ' + trend.length + ' يوم فيهم تدريب</p>' : '') +
           bar('ناقصة', et.missing, 'var(--bad)') + bar('إملاء', et.spelling, 'var(--warn)') + bar('زيادة', et.extra, '#8a5c12') + bar('غلط', et.wrong, '#7a3d3d') +
           '</div>';
@@ -982,13 +1004,44 @@
     });
   }
 
+  /* service worker + «في نسخة جديدة» banner */
+  function showUpdateBanner(reg) {
+    if (document.getElementById('swBanner')) return;
+    const b = document.createElement('div');
+    b.className = 'sw-banner';
+    b.id = 'swBanner';
+    b.innerHTML = '<span>في نسخة جديدة من التطبيق.</span><button type="button" id="swReload">حدّث</button>';
+    document.body.appendChild(b);
+    b.querySelector('#swReload').addEventListener('click', () => {
+      try { if (reg && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { }
+      location.reload();
+    });
+  }
+
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      const check = () => {
+        if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg);
+      };
+      check();
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        if (!w) return;
+        w.addEventListener('statechange', () => {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner(reg);
+        });
+      });
+      // a tab left open across a deploy should still hear about the new build
+      setInterval(() => { reg.update().catch(() => { }); }, 60 * 60 * 1000);
+      setTimeout(() => { reg.update().catch(() => { }); }, 20000);
+    }).catch(() => { });
+  }
+
   async function boot() {
     if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');
     load();
-    if ('serviceWorker' in navigator) {
-      // register straight away: waiting for window 'load' can miss it entirely
-      navigator.serviceWorker.register('sw.js').catch(function () { });
-    }
+    registerSW();
     try {
       await loadData();
     } catch (e) {

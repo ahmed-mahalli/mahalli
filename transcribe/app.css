@@ -260,9 +260,9 @@ hr{border:0; border-top:1px solid var(--line-2); margin:16px 0}
 .counts,.meter,.stats,.row-even,.player-ctrls{direction:rtl}
 
 /* v2: player controls */
-.seek-wrap{position:relative; margin:2px 0 10px}
+.seek-wrap{position:relative; margin:2px 0 10px; direction:ltr}
 .seek-wrap .seek{margin:0; display:block}
-.seek-wrap .ab{position:absolute; top:-1px; height:9px; background:rgba(217,155,40,.4); border-inline:2px solid var(--accent); border-radius:4px; pointer-events:none}
+.seek-wrap .ab{position:absolute; top:-1px; height:9px; inset-inline-end:auto; background:rgba(217,155,40,.4); border-inline:2px solid var(--accent); border-radius:4px; pointer-events:none}
 .speeds{display:flex; gap:6px; margin:10px 0 8px; direction:rtl}
 .speed{flex:1; min-height:40px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink-2); font:inherit; font-weight:700; font-size:13.5px; cursor:pointer}
 .speed.on{background:var(--brand); border-color:var(--brand); color:#fff}
@@ -292,3 +292,10 @@ hr{border:0; border-top:1px solid var(--line-2); margin:16px 0}
 
 /* analytics */
 .spark{width:100%; height:64px; display:block; margin:6px 0 2px}
+
+/* v1.0.5: result card sits below the sticky header + player */
+#resCard{scroll-margin-top:calc(56px + env(safe-area-inset-top) + 200px); outline:none}
+.diff[dir="ltr"]{direction:ltr; text-align:left}
+.sw-banner{position:fixed; inset-inline:12px; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:60; display:flex; align-items:center; gap:10px; justify-content:space-between;
+  background:var(--ink); color:#fff; border-radius:14px; padding:12px 14px; box-shadow:0 8px 24px rgba(0,0,0,.25); font-size:14px}
+.sw-banner button{flex:none; border:0; border-radius:10px; background:var(--brand); color:#fff; font:inherit; font-weight:700; padding:9px 16px; cursor:pointer}

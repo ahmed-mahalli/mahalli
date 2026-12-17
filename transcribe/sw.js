@@ -1,6 +1,6 @@
 /* تفريغ service worker — only touches its own caches on this origin */
 const PREFIX = 'tafreeg-';
-const V = PREFIX + 'v1.0.4';
+const V = PREFIX + 'v1.0.5';
 const CORE = [
   './', './index.html', './app.css', './app.js', './modules/rules-linter.js', './modules/analytics.js', './manifest.webmanifest', './door.json',
   './data/app.json', './data/transcribe/rules.json', './data/transcribe/typing.json',
@@ -8,18 +8,28 @@ const CORE = [
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
 ];
 
+/* install: pull every shell file with cache:'reload' so a stale HTTP cache
+   can never seed the new version with old bytes, then take over at once. */
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(V);
-    await c.addAll(CORE).catch(() => {});
+    await Promise.all(CORE.map(async (url) => {
+      try {
+        const res = await fetch(new Request(url, { cache: 'reload' }));
+        if (res && res.ok) await c.put(url, res);
+      } catch (err) { /* one missing file must not abort the install */ }
+    }));
     try {
-      const res = await fetch('data/transcribe/clips.json', { cache: 'reload' });
+      const res = await fetch(new Request('data/transcribe/clips.json', { cache: 'reload' }));
       const data = await res.json();
       for (const clip of data.clips || []) {
-        try { await c.add(clip.file); } catch (err) { /* skip one clip, keep the rest */ }
+        try {
+          const r = await fetch(new Request(clip.file, { cache: 'reload' }));
+          if (r && r.ok) await c.put(clip.file, r);
+        } catch (err) { /* audio precache is best-effort */ }
       }
-    } catch (err) { /* audio precache is best-effort */ }
-    self.skipWaiting();
+    } catch (err) { /* no clip list: keep the shell */ }
+    await self.skipWaiting();
   })());
 });
 
@@ -33,29 +43,54 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+
+  // Navigations: network-first, cache is only the offline fallback.
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      const cache = await caches.open(V);
+      try {
+        const res = await fetch(new Request(req, { cache: 'no-store' }));
+        if (res && res.ok) { cache.put('./index.html', res.clone()); return res; }
+      } catch (err) { /* offline */ }
+      const shell = await cache.match('./index.html', { ignoreSearch: true });
+      return shell || new Response('', { status: 504 });
+    })());
+    return;
+  }
+
+  // App code (html/js/css/json): network-first too, so a reload never mixes
+  // a new index.html with an old app.js. Offline it still comes from cache.
+  const isCode = /\.(?:js|css|json|webmanifest|html)$/i.test(url.pathname);
+
   e.respondWith((async () => {
     const cache = await caches.open(V);
-    const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
-    if (hit) {
-      if (req.mode === 'navigate') {
-        fetch(req).then((r) => { if (r && r.ok) cache.put(req, r.clone()); }).catch(() => {});
+    if (isCode) {
+      try {
+        const res = await fetch(new Request(req, { cache: 'no-store' }));
+        if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
+        return res;
+      } catch (err) {
+        const hit = await cache.match(req, { ignoreSearch: true });
+        return hit || new Response('', { status: 504 });
       }
-      return hit;
     }
+    // Media and icons stay cache-first: audio must work offline without a round trip.
+    const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
+    if (hit) return hit;
     try {
       const res = await fetch(req);
       if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
       return res;
     } catch (err) {
-      if (req.mode === 'navigate') {
-        const shell = await cache.match('./index.html', { ignoreSearch: true });
-        if (shell) return shell;
-      }
       return new Response('', { status: 504 });
     }
   })());
