@@ -1,23 +1,23 @@
 {
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "rates": {
-  "USD": 54.1,
-  "G21": 5835,
-  "G24": 6668
+  "USD": 54.09,
+  "G21": 5810,
+  "G24": 6640
  },
  "stocks": {
-  "ETEL": 137.5,
-  "ETRS": 11.1,
-  "INFI": 138.55,
-  "EGAS": 45.61,
-  "SWDY": 109.0,
-  "ARCC": 59.0,
-  "RUBX": 13.55,
-  "ZMID": 6.05,
-  "SVCE": 8.12,
-  "MPCO": 2.2,
-  "MCRO": 1.17,
-  "EGAL": 269.1
+  "ETEL": 143.0,
+  "ETRS": 11.14,
+  "INFI": 140.1,
+  "EGAS": 45.36,
+  "SWDY": 111.0,
+  "ARCC": 59.24,
+  "RUBX": 8.81,
+  "ZMID": 6.11,
+  "SVCE": 8.15,
+  "MPCO": 2.18,
+  "MCRO": 1.14,
+  "EGAL": 269.73
  },
  "source": "EGX close + USD/EGP + gold gram"
 }
