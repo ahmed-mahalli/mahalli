@@ -21,7 +21,9 @@
     quiz: { best: 0, last: 0, runs: 0 },
     typing: { bestWpm: 0, bestAcc: 0, runs: 0 },
     clips: {},
-    lessons: {}
+    lessons: {},
+    settings: { rate: 0, cur: 'ج.م' },
+    session: null
   });
   let state = defaultState();
   function load() {
@@ -34,6 +36,84 @@
   }
   function save() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
+
+  /* ---------------- تصدير + جلسة عمل + إحصاء أسبوعي ---------------- */
+  // بتنزيل نص كملف .txt على الجهاز نفسه (شغال offline ومن غير أي سيرفر).
+  function downloadText(name, text) {
+    try {
+      const blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { URL.revokeObjectURL(url); a.remove(); } catch (e) { } }, 2000);
+      return true;
+    } catch (e) { return false; }
+  }
+  // الشكل اللي شركات التفريغ بتقبله: نص عادي، مسافة واحدة، من غير فراغات زيادة.
+  function cleanForDelivery(text) {
+    return String(text == null ? '' : text)
+      .replace(/\r/g, '')
+      .split('\n')
+      .map((l) => l.replace(/[ \t]+/g, ' ').trim())
+      .filter((l) => l.length)
+      .join('\n');
+  }
+  function money(cur, rate, minutes) {
+    if (!rate) return null;
+    return Math.round(minutes * rate * 100) / 100;
+  }
+  function sessionAdd(secs, words) {
+    if (!state.session) return;
+    state.session.secs += Math.max(0, Number(secs) || 0);
+    state.session.words += Math.max(0, Number(words) || 0);
+    state.session.clips = (state.session.clips || 0) + 1;
+    save();
+  }
+  function wordCount(text) {
+    return String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  }
+  // إحصاء آخر ٧ أيام من سجل المحاولات المحفوظ على الجهاز.
+  function weeklyStats() {
+    const hist = (state.history || []).filter((h) => h && h.at);
+    const now = Date.now();
+    const DAY = 86400000;
+    const A = window.TafreegAnalytics;
+    const accOf = (h) => {
+      try {
+        const r = A && A.analyzeAttempt ? A.analyzeAttempt(h.reference, h.typed, { seconds: h.seconds || 0 }) : null;
+        const v = r ? (r.acc != null ? r.acc : r.accuracy) : null;
+        return typeof v === 'number' ? Math.round(v) : null;
+      } catch (e) { return null; }
+    };
+    const rows = hist.filter((h) => h.at > now - 7 * DAY);
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const to = now - i * DAY;
+      const from = to - DAY;
+      const dayRows = rows.filter((h) => h.at > from && h.at <= to);
+      const accs = dayRows.map(accOf).filter((v) => v != null);
+      days.push({
+        acc: accs.length ? Math.round(accs.reduce((a, b) => a + b, 0) / accs.length) : null,
+        n: dayRows.length,
+        secs: dayRows.reduce((a, h) => a + (Number(h.seconds) || 0), 0)
+      });
+    }
+    const accs = rows.map(accOf).filter((v) => v != null);
+    const secs = rows.reduce((a, h) => a + (Number(h.seconds) || 0), 0);
+    const words = rows.reduce((a, h) => a + wordCount(h.typed), 0);
+    return {
+      attempts: rows.length,
+      acc: accs.length ? Math.round(accs.reduce((a, b) => a + b, 0) / accs.length) : 0,
+      secs: secs,
+      words: words,
+      wpm: secs > 20 ? Math.round((words / secs) * 60) : 0,
+      days: days
+    };
   }
 
   /* ---------------- text engine ---------------- */
@@ -529,9 +609,19 @@
     host.innerHTML =
       '<div class="card card-flat"><p class="tiny">الصق أي نص تفريغ هنا، أو اكتب من الأول، والتطبيق يقولك درجة امتثال للقواعد السبع وكل ملاحظة ومكانها.</p>' +
       '<textarea class="ta" id="lintTa" dir="rtl" lang="ar" placeholder="الصق النص هنا…" spellcheck="false"></textarea>' +
-      '<div class="row-even" style="margin-top:10px"><button class="btn btn-primary" id="lintGo" type="button">' + icon('check') + ' دقّق</button></div>' +
+      '<div class="row-even" style="margin-top:10px"><button class="btn btn-primary" id="lintGo" type="button">' + icon('check') + ' دقّق</button>' +
+      '<button class="btn btn-ghost" id="lintExport" type="button">حفظ نص للتسليم</button></div>' +
       '<div id="lintOut"></div></div>';
     $('#lintGo').addEventListener('click', () => renderLintResult($('#lintOut'), $('#lintTa').value, $('#lintTa')));
+    $('#lintExport').addEventListener('click', () => {
+      const txt = cleanForDelivery($('#lintTa').value);
+      if (!txt) { toast('اكتب أو الصق نص الأول'); return; }
+      const d = new Date();
+      const stamp = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      const name = 'tafreeg-' + stamp + '.txt';
+      if (downloadText(name, txt)) toast('اتحفظ: ' + name);
+      else toast('مش قادر أحفظ الملف على الجهاز ده');
+    });
   }
 
   /* ---------------- clips list ---------------- */
@@ -619,54 +709,6 @@
     const A = window.TafreegAnalytics;
     if (!A || typeof A.aggregate !== 'function') return null;
     return A.aggregate(state.history || []);
-  }
-
-  /* ---------------- rules linter (modules/rules-linter.js) ---------------- */
-  function lintRun(text) {
-    if (!window.RulesLinter || typeof window.RulesLinter.lintTranscript !== 'function') return null;
-    return window.RulesLinter.lintTranscript(text, { verbatim: 'clean' });
-  }
-  function renderLintResult(container, text, textarea) {
-    const res = lintRun(text);
-    if (!res) { container.innerHTML = '<p class="tiny">المدقق مش متحمّل.</p>'; return; }
-    state.lint = { score: res.score, at: Date.now(), issues: res.issues.length };
-    save();
-    const issues = res.issues.slice(0, 60);
-    container.innerHTML =
-      '<div class="card card-flat" style="margin-top:12px">' +
-      '<div class="lint-head"><div class="acc-ring" style="--p:' + res.score + '%"><b>' + res.score + '%</b><span>امتثال</span></div>' +
-      '<div class="lint-sum"><b>' + res.issues.length + ' ملاحظة</b><p class="tiny">' +
-      (res.summary.clean ? 'النص مطابق للقواعد السبع.' : 'دوس على أي ملاحظة يوديك للكلمة في النص، و«طبّق» بيصلّحها لو المدقق عنده تصحيح جاهز.') +
-      '</p></div></div>' +
-      (issues.length ? '<div class="issues">' + issues.map((it, i) =>
-        '<div class="issue" data-i="' + i + '"><span class="sev ' + it.severity + '"></span>' +
-        '<div class="issue-body"><b>' + esc(it.message) + '</b><span class="snip">' + esc(it.snippet) + '</span></div>' +
-        (it.fix != null ? '<button class="btn btn-sm btn-ghost" data-fix="' + i + '" type="button">طبّق</button>' : '') +
-        '</div>').join('') + '</div>' : '') +
-      '<p class="tiny" style="margin-top:10px">ختم [غير مسموع] اقتراحه بيحط 00:00:00 كـplaceholder — لازم تكتب التوقيت الحقيقي من الصوت.</p>' +
-      '</div>';
-    $$('.issue', container).forEach((row) => row.addEventListener('click', (e) => {
-      if (e.target && e.target.getAttribute('data-fix') != null) return;
-      const it = issues[Number(row.getAttribute('data-i'))];
-      if (textarea && it) { textarea.focus(); textarea.setSelectionRange(it.start, it.end); }
-    }));
-    $$('[data-fix]', container).forEach((b) => b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const it = issues[Number(b.getAttribute('data-fix'))];
-      if (!textarea || !it || it.fix == null) return;
-      const v = textarea.value;
-      textarea.value = v.slice(0, it.start) + it.fix + v.slice(it.end);
-      textarea.dispatchEvent(new Event('input'));
-      renderLintResult(container, textarea.value, textarea);
-    }));
-  }
-  function renderLintTab(host) {
-    host.innerHTML =
-      '<div class="card card-flat"><p class="tiny">الصق أي نص تفريغ هنا، أو اكتب من الأول، والتطبيق يقولك درجة امتثال للقواعد السبع وكل ملاحظة ومكانها.</p>' +
-      '<textarea class="ta" id="lintTa" dir="rtl" lang="ar" placeholder="الصق النص هنا…" spellcheck="false"></textarea>' +
-      '<div class="row-even" style="margin-top:10px"><button class="btn btn-primary" id="lintGo" type="button">' + icon('check') + ' دقّق</button></div>' +
-      '<div id="lintOut"></div></div>';
-    $('#lintGo').addEventListener('click', () => renderLintResult($('#lintOut'), $('#lintTa').value, $('#lintTa')));
   }
 
   /* ---------------- clip practice ---------------- */
@@ -882,6 +924,7 @@
       state.clips[clip.id] = rec;
       state.sessions++;
       pushHistory({ reference: clip.ref, typed: user, seconds: secs, at: Date.now(), clip: clip.id });
+      sessionAdd(secs, wordCount(user));
       save();
       try { window.__lastScore = sc; window.__lastTyped = user; } catch (e) { /* debug */ }
       renderResult(host, clip, sc, wpm, secs);
@@ -927,6 +970,17 @@
       '</div>';
   }
 
+  // سطر صغير تحت النتيجة بيوريك الجلسة الحالية وتقدير الأجر لو حطيت سعر.
+  function sessionLineHtml() {
+    const s = state.session;
+    if (!s) return '';
+    const rate = (state.settings && state.settings.rate) || 0;
+    const cur = (state.settings && state.settings.cur) || 'ج.م';
+    const est = money(cur, rate, s.secs / 60);
+    return '<p class="tiny center">جلسة شغالة: ' + mmss(Math.round((Date.now() - s.startedAt) / 1000)) +
+      ' · ' + s.words + ' كلمة' + (est != null ? ' · تقدير ' + est + ' ' + esc(cur) : '') + '</p>';
+  }
+
   function renderResult(host, clip, sc, wpm, secs) {
     const refLine = [], usrLine = [];
     const typedText = sc.usrT.map((t) => t.raw).join(' ');
@@ -966,6 +1020,7 @@
       '<div class="count"><b>' + (sc.counts.spell + sc.counts.wrong) + '</b><span>غلط</span></div>' +
       '</div>' +
       (wpm ? '<p class="tiny center">سرعتك في المقطع: <b>' + wpm + '</b> كلمة/دقيقة في ' + mmss(secs) + '</p>' : '') +
+      sessionLineHtml() +
       smartReportHtml(report) +
       '<div class="diff-block"><h4>النص الصح</h4><div class="diff"' + latinDir(clip.ref) + '>' + refLine.join(' ') + '</div></div>' +
       '<div class="diff-block"><h4>اللي كتبته</h4><div class="diff"' + latinDir(typedText) + '>' + usrLine.join(' ') + '</div></div>' +
@@ -973,7 +1028,8 @@
       '<button class="btn btn-ghost" id="lintBtn" type="button" style="margin-top:12px">' + icon('check') + ' دقّق القواعد السبع</button>' +
       '<div id="lintOut"></div>' +
       '<div class="row-even" style="margin-top:14px"><button class="btn btn-ghost" id="shareC" type="button">' + icon('share') + ' شارك</button>' +
-      '<button class="btn btn-primary" id="nextC" type="button">المقطع اللي بعده</button></div>' +
+      '<button class="btn btn-ghost" id="exportC" type="button">' + icon('check') + ' حفظ نص للتسليم</button></div>' +
+      '<div class="row-even" style="margin-top:6px"><button class="btn btn-primary" id="nextC" type="button">المقطع اللي بعده</button></div>' +
       '<button class="btn btn-quiet" id="retryC" type="button" style="margin-top:6px">' + icon('replay') + ' أعد المقطع</button>' +
       '</div>';
     const idx = DATA.clips.indexOf(clip);
@@ -981,6 +1037,15 @@
     $('#nextC').addEventListener('click', () => go('#/train/clip/' + next.id));
     $('#retryC').addEventListener('click', () => go('#/train/clip/' + clip.id));
     $('#shareC').addEventListener('click', () => shareCard({ kind: 'clip', acc: sc.acc, counts: sc.counts, wpm: wpm, title: clip.title }));
+    const exportBtn = $('#exportC');
+    if (exportBtn) exportBtn.addEventListener('click', () => {
+      const ta2 = $('#ta');
+      const txt = cleanForDelivery(ta2 ? ta2.value : typedText);
+      if (!txt) { toast('مفيش نص أحفظه'); return; }
+      const name = 'tafreeg-' + clip.id + '.txt';
+      if (downloadText(name, txt)) toast('اتحفظ: ' + name);
+      else toast('مش قادر أحفظ الملف على الجهاز ده');
+    });
     const lintBtn = $('#lintBtn');
     if (lintBtn) lintBtn.addEventListener('click', () => {
       const ta = $('#ta');
@@ -1203,6 +1268,48 @@
           '</div>';
       })() +
       (function () {
+        const ses = state.session;
+        const rate = (state.settings && state.settings.rate) || 0;
+        const cur = (state.settings && state.settings.cur) || 'ج.م';
+        const est = money(cur, rate, (ses ? ses.secs : 0) / 60);
+        return '<div class="card"><h2>جلسة عمل</h2>' +
+          (ses
+            ? '<div class="stats" style="margin-bottom:10px">' +
+              '<div class="stat"><b id="sesClock">' + mmss(Math.round((Date.now() - ses.startedAt) / 1000)) + '</b><span>وقت الجلسة</span></div>' +
+              '<div class="stat"><b>' + ses.words + '</b><span>كلمة كتبتها</span></div>' +
+              '<div class="stat"><b>' + mmss(ses.secs) + '</b><span>صوت فرّغته</span></div></div>' +
+              (est != null ? '<p class="tiny">تقدير أجر الجلسة: <b>' + est + ' ' + esc(cur) + '</b> — على أساس ' + rate + ' ' + esc(cur) + ' لكل دقيقة صوت.</p>' : '<p class="tiny">حط سعر الدقيقة تحت عشان تشوف تقدير الأجر.</p>') +
+              '<button class="btn btn-ghost" id="sesStop" type="button" style="margin-top:10px">اقفل الجلسة</button>'
+            : '<p class="tiny">الجلسة بتتتبع وقتك والصوت اللي فرّغته، وتحسبلك تقدير الأجر لو حطيت سعر الدقيقة. الأرقام تقديرية للتدريب بس.</p>' +
+              '<button class="btn btn-primary" id="sesStart" type="button" style="margin-top:10px">' + icon('play') + ' ابدأ جلسة</button>') +
+          '<div style="margin-top:14px;display:flex;gap:10px;align-items:center">' +
+          '<label class="tiny" for="rateIn" style="flex:1">سعر دقيقة الصوت</label>' +
+          '<input class="ta" id="rateIn" type="number" min="0" step="0.25" inputmode="decimal" value="' + rate + '" style="max-width:120px;text-align:center;min-height:44px">' +
+          '<span class="tiny">' + esc(cur) + '</span></div></div>';
+      })() +
+      (function () {
+        const w = weeklyStats();
+        if (!w.attempts) {
+          return '<div class="card"><h2>آخر ٧ أيام</h2><p class="tiny">لسه مفيش تدريب في الأسبوع ده. صحّح أول مقطع وهيظهر هنا.</p></div>';
+        }
+        const rate = (state.settings && state.settings.rate) || 0;
+        const cur = (state.settings && state.settings.cur) || 'ج.م';
+        const est = money(cur, rate, w.secs / 60);
+        const names = ['النهارده', 'امبارح', 'قبل يومين', 'قبل ٣ أيام', 'قبل ٤ أيام', 'قبل ٥ أيام', 'قبل ٦ أيام'];
+        const bars = w.days.map((d, i) => {
+          const v = d.acc == null ? 0 : d.acc;
+          return '<div class="bar-row"><span>' + names[6 - i] + '</span><div class="bar"><i style="width:' + v + '%"></i></div><b>' + (d.acc == null ? '—' : d.acc + '%') + '</b></div>';
+        }).join('');
+        return '<div class="card"><h2>آخر ٧ أيام</h2>' +
+          '<div class="stats" style="margin-bottom:10px">' +
+          '<div class="stat"><b>' + w.attempts + '</b><span>محاولة</span></div>' +
+          '<div class="stat"><b>' + w.acc + '%</b><span>متوسط الدقة</span></div>' +
+          '<div class="stat"><b>' + (w.wpm || '—') + '</b><span>كلمة/دقيقة</span></div></div>' +
+          '<p class="tiny">فرّغت ' + mmss(w.secs) + ' صوت وكتبت ' + w.words + ' كلمة في الأسبوع ده.' +
+          (est != null ? ' تقدير الأجر: <b>' + est + ' ' + esc(cur) + '</b>.' : '') + '</p>' +
+          bars + '</div>';
+      })() +
+      (function () {
         const agg = aggregateNow();
         if (!agg || !agg.weakestWords || !agg.weakestWords.length) return '';
         return '<div class="card"><h2>أضعف كلماتي</h2><div class="chips">' +
@@ -1224,6 +1331,38 @@
       '<p class="tiny center" style="margin-top:10px">كل حاجة محفوظة على تليفونك بس. مفيش سيرفر ومفيش تتبع.</p>';
     const drillBtn = $('#drillBtn');
     if (drillBtn) drillBtn.addEventListener('click', () => go('#/train/drill'));
+    const sesStart = $('#sesStart');
+    if (sesStart) sesStart.addEventListener('click', () => {
+      state.session = { startedAt: Date.now(), words: 0, secs: 0, clips: 0 };
+      save();
+      toast('الجلسة بدأت');
+      render();
+    });
+    const sesStop = $('#sesStop');
+    if (sesStop) sesStop.addEventListener('click', () => {
+      const s2 = state.session;
+      state.session = null;
+      save();
+      toast(s2 ? ('قفلت جلسة ' + mmss(Math.round((Date.now() - s2.startedAt) / 1000)) + ' · ' + s2.words + ' كلمة') : 'اتقفلت');
+      render();
+    });
+    const rateIn = $('#rateIn');
+    if (rateIn) rateIn.addEventListener('change', () => {
+      const v = Math.max(0, Number(rateIn.value) || 0);
+      state.settings = state.settings || { rate: 0, cur: 'ج.م' };
+      state.settings.rate = v;
+      save();
+      render();
+      toast(v ? 'السعر اتحفظ' : 'السعر اتشال');
+    });
+    if (state.session) {
+      const t = setInterval(() => {
+        const el = $('#sesClock');
+        if (!el || !state.session) { clearInterval(t); return; }
+        el.textContent = mmss(Math.round((Date.now() - state.session.startedAt) / 1000));
+      }, 1000);
+      window.addEventListener('hashchange', () => clearInterval(t), { once: true });
+    }
     $('#resetAll').addEventListener('click', () => {
       if (!confirm('هتمسح كل تقدمك (الدقة والسرعة والاختبارات)؟')) return;
       state = defaultState();
