@@ -8,7 +8,7 @@
  "stocks": {
   "ETEL": 145.51,
   "ETRS": 11.55,
-  "INFI": 140.1,
+  "INFI": 144.1,
   "EGAS": 46.13,
   "SWDY": 112.94,
   "ARCC": 59.81,
@@ -19,5 +19,5 @@
   "MCRO": 1.19,
   "EGAL": 275.0
  },
- "source": "EGX close + USD/EGP + gold gram · INFI آخر تداول 2026-12-17"
+ "source": "EGX close + USD/EGP + gold gram"
 }
