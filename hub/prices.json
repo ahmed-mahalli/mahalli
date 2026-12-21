@@ -1,23 +1,23 @@
 {
- "updated": "2026-12-20",
+ "updated": "2026-12-21",
  "rates": {
-  "USD": 54.03,
-  "G21": 5810,
-  "G24": 6640
+  "USD": 53.87,
+  "G21": 5730,
+  "G24": 6549
  },
  "stocks": {
-  "ETEL": 145.51,
-  "ETRS": 11.55,
-  "INFI": 144.1,
-  "EGAS": 46.13,
-  "SWDY": 112.94,
-  "ARCC": 59.81,
+  "ETEL": 145.85,
+  "ETRS": 11.64,
+  "INFI": 142.72,
+  "EGAS": 46.04,
+  "SWDY": 110.0,
+  "ARCC": 56.1,
   "RUBX": 8.44,
-  "ZMID": 6.2,
+  "ZMID": 6.11,
   "SVCE": 8.35,
-  "MPCO": 2.16,
-  "MCRO": 1.19,
-  "EGAL": 275.0
+  "MPCO": 2.11,
+  "MCRO": 1.2,
+  "EGAL": 279.0
  },
- "source": "EGX close + USD/EGP + gold gram"
+ "source": "EGX close + USD/EGP + gold gram · RUBX آخر تداول 2026-12-20 · SVCE آخر تداول 2026-12-20"
 }
