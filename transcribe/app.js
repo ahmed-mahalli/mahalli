@@ -23,7 +23,10 @@
     clips: {},
     lessons: {},
     settings: { rate: 0, cur: 'ج.م' },
-    session: null
+    session: null,
+    writing: {},
+    translation: {},
+    summary: {}
   });
   let state = defaultState();
   function load() {
@@ -236,15 +239,21 @@
     return r.json();
   }
   async function loadData() {
-    const [app, rules, typing, clips, lessons] = await Promise.all([
+    const [app, rules, typing, clips, lessons, writing, translation, summarizing] = await Promise.all([
       getJSON('data/app.json'),
       getJSON('data/transcribe/rules.json'),
       getJSON('data/transcribe/typing.json'),
       getJSON('data/transcribe/clips.json'),
-      getJSON('data/lessons.json').catch(() => ({ lessons: [] }))
+      getJSON('data/lessons.json').catch(() => ({ lessons: [] })),
+      getJSON('data/writing/prompts.json').catch(() => ({ prompts: [] })),
+      getJSON('data/translation/items.json').catch(() => ({ items: [] })),
+      getJSON('data/summarizing/items.json').catch(() => ({ items: [] }))
     ]);
     DATA.app = app; DATA.rules = rules; DATA.typing = typing; DATA.clips = clips.clips;
     DATA.lessons = (lessons && lessons.lessons) || [];
+    DATA.writing = (writing && writing.prompts) || [];
+    DATA.translation = (translation && translation.items) || [];
+    DATA.summarizing = (summarizing && summarizing.items) || [];
   }
 
   /* ---------------- toast ---------------- */
@@ -299,6 +308,9 @@
     let key = head;
     if (head === 'train') key = seg[1] === 'quiz' ? 'quiz' : seg[1] === 'clip' ? 'clip' : seg[1] === 'drill' ? 'drill' : 'train';
     else if (head === 'lesson') key = 'lesson';
+    else if (head === 'write') key = seg[1] ? 'writeItem' : 'writeList';
+    else if (head === 'trans') key = seg[1] ? 'transItem' : 'transList';
+    else if (head === 'sum') key = seg[1] ? 'sumItem' : 'sumList';
     const fn = VIEWS[key];
     const box = $('#view');
     if (!fn) { go('#/home'); return; }
@@ -349,7 +361,8 @@
     $$('.track').forEach((b) => b.addEventListener('click', () => {
       const id = b.getAttribute('data-track');
       if (b.getAttribute('data-status') !== 'open') { toast('المسار ده جاي في التحديث اللي بعده'); return; }
-      go('#/train/clips');
+      const dest = { writing: '#/write', translation: '#/trans', summary: '#/sum', typing: '#/train/typing', rules: '#/train/rules' };
+      go(dest[id] || '#/train/clips');
     }));
   };
 
@@ -1002,6 +1015,20 @@
       usrLine.push(wrap(t.raw, cls));
       if (t.nl) usrLine.push('<br>');
     });
+    // فروق شكلية: الكلمة صح بس الرسم مختلف (تشكيل/همزة/تاء مربوطة) — مش غلطة.
+    const shapeOnly = [];
+    const lettersOf = (x) => String(x).replace(/[\u064B-\u065F\u0670]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+    sc.ops.forEach((o) => {
+      if (o.t !== 'ok' || o.r == null || o.u == null) return;
+      const r = sc.refT[o.r], u = sc.usrT[o.u];
+      if (!r || !u) return;
+      // نفس الكلمة بالحروف، بس الرسم مختلف (همزة/تاء مربوطة/تشكيل) — مش غلطة ومش ترقيم
+      const strip = (x) => String(x).replace(/[^\p{L}\p{N}]+$/gu, '');
+      if (lettersOf(r.raw) !== lettersOf(u.raw) && normWord(r.raw) === normWord(u.raw) && !shapeOnly.some((x) => x.got === strip(u.raw))) {
+        shapeOnly.push({ got: strip(u.raw), right: strip(r.raw) });
+      }
+    });
+    const lintNow = (function () { try { return lintRun(typedText); } catch (e) { return null; } })();
     const box = $('#cResult');
     const report = (window.TafreegReport && window.TafreegReport.build)
       ? window.TafreegReport.build(clip.ref, typedText, {
@@ -1021,6 +1048,9 @@
       '</div>' +
       (wpm ? '<p class="tiny center">سرعتك في المقطع: <b>' + wpm + '</b> كلمة/دقيقة في ' + mmss(secs) + '</p>' : '') +
       sessionLineHtml() +
+      (shapeOnly.length ? '<p class="tiny center">' + shapeOnly.length + ' كلمة اتقبلت رغم اختلاف الرسم (تشكيل/همزة/تاء مربوطة) — مش محسوبة غلط: <b>' +
+        esc(shapeOnly.slice(0, 4).map((x) => x.right + ' ← ' + x.got).join(' · ')) + '</b></p>' : '') +
+      (lintNow ? '<p class="tiny center">قواعد GoTranscript: <b>' + lintNow.score + '%</b> امتثال' + (lintNow.issues.length ? ' · ' + lintNow.issues.length + ' ملاحظة (دوس «دقّق القواعد السبع» تحت)' : ' · مطابق') + '</p>' : '') +
       smartReportHtml(report) +
       '<div class="diff-block"><h4>النص الصح</h4><div class="diff"' + latinDir(clip.ref) + '>' + refLine.join(' ') + '</div></div>' +
       '<div class="diff-block"><h4>اللي كتبته</h4><div class="diff"' + latinDir(typedText) + '>' + usrLine.join(' ') + '</div></div>' +
@@ -1245,6 +1275,8 @@
     const avg = done.length ? Math.round(done.reduce((a, c) => a + state.clips[c.id].acc, 0) / done.length) : 0;
     const best = done.length ? Math.max.apply(null, done.map((c) => state.clips[c.id].acc)) : 0;
     $('#view').innerHTML =
+      levelBox() +
+      '<div class="row-even" style="margin:0 0 12px"><button class="btn btn-primary" id="planBtn" type="button">إيه اللي محتاج أتمرن عليه</button></div>' +
       '<div class="stats"><div class="stat"><b>' + done.length + '/' + clips.length + '</b><span>مقاطع</span></div>' +
       '<div class="stat"><b>' + best + '%</b><span>أفضل دقة</span></div>' +
       '<div class="stat"><b>' + avg + '%</b><span>متوسط الدقة</span></div></div>' +
@@ -1305,6 +1337,7 @@
           '<div class="stat"><b>' + w.attempts + '</b><span>محاولة</span></div>' +
           '<div class="stat"><b>' + w.acc + '%</b><span>متوسط الدقة</span></div>' +
           '<div class="stat"><b>' + (w.wpm || '—') + '</b><span>كلمة/دقيقة</span></div></div>' +
+          '<p class="tiny">' + (w.wpm ? ('يعني ' + Math.round(w.wpm * 5) + ' حرف/دقيقة تقريبًا') : 'لسه محتاج بيانات أكتر لحساب الحروف/دقيقة') + '</p>' +
           '<p class="tiny">فرّغت ' + mmss(w.secs) + ' صوت وكتبت ' + w.words + ' كلمة في الأسبوع ده.' +
           (est != null ? ' تقدير الأجر: <b>' + est + ' ' + esc(cur) + '</b>.' : '') + '</p>' +
           bars + '</div>';
@@ -1329,6 +1362,10 @@
       }).join('') + '</div>' +
       '<button class="btn btn-ghost" id="resetAll" type="button" style="margin-top:6px">امسح تقدمي</button>' +
       '<p class="tiny center" style="margin-top:10px">كل حاجة محفوظة على تليفونك بس. مفيش سيرفر ومفيش تتبع.</p>';
+    const planBtn = $('#planBtn');
+    if (planBtn) planBtn.addEventListener('click', () => go('#/plan'));
+    const badgesBtn = $('#badgesBtn');
+    if (badgesBtn) badgesBtn.addEventListener('click', () => go('#/badges'));
     const drillBtn = $('#drillBtn');
     if (drillBtn) drillBtn.addEventListener('click', () => go('#/train/drill'));
     const sesStart = $('#sesStart');
@@ -1371,6 +1408,295 @@
       toast('اتمسح');
       render();
     });
+  };
+
+  /* ---------------- مسارات: كتابة / ترجمة / تلخيص ---------------- */
+  function T() { return window.TafreegTracks || null; }
+  function allStats() {
+    const clips = state.clips || {};
+    const ids = Object.keys(clips);
+    let bestAcc = 0;
+    ids.forEach((k) => { if ((clips[k].acc || 0) > bestAcc) bestAcc = clips[k].acc || 0; });
+    const agg = aggregateNow() || {};
+    return {
+      clipsDone: ids.length,
+      attempts: (state.history || []).length,
+      typingRuns: (state.typing && state.typing.runs) || 0,
+      quizBest: (state.quiz && state.quiz.best) || 0,
+      writingDone: Object.keys(state.writing || {}).length,
+      translationDone: Object.keys(state.translation || {}).length,
+      summaryDone: Object.keys(state.summary || {}).length,
+      lessonsWatched: Object.keys(state.lessons || {}).filter((k) => state.lessons[k] && state.lessons[k].watched).length,
+      bestAcc: bestAcc,
+      bestWpm: (state.typing && state.typing.bestWpm) || 0,
+      streak: agg.streakDays || 0
+    };
+  }
+  function levelBox() {
+    const Tr = T();
+    if (!Tr) return '';
+    const st = allStats();
+    const lv = Tr.levelOf(Tr.xpOf(st));
+    return '<div class="card"><div class="bar-row"><span>المستوى: <b>' + esc(lv.level) + '</b></span>' +
+      '<div class="bar"><i style="width:' + lv.pct + '%"></i></div><b>' + lv.xp + '</b></div>' +
+      '<p class="tiny">' + (lv.next ? ('فاضل ' + (lv.nextAt - lv.xp) + ' نقطة للمستوى اللي بعده (' + esc(lv.next) + ')') : 'وصلت لأعلى مستوى') + '</p>' +
+      '<button class="btn btn-ghost" id="badgesBtn" type="button">الشارات</button></div>';
+  }
+
+  /* ---------- الكتابة ---------- */
+  VIEWS.writeList = function () {
+    setTab('train');
+    setTitle('كتابة محتوى', true);
+    const list = DATA.writing || [];
+    const host = $('#view');
+    if (!list.length) { host.innerHTML = '<div class="card"><p class="tiny">مفيش برومبتات متحمّلة.</p></div>'; return; }
+    host.innerHTML = '<p class="tiny" style="margin-bottom:12px">اكتب من راسك في وقت محدد، والتطبيق يحسب الكلمات والجمل الطويلة والتكرار ويقولك جاهز للتسليم ولا لأ.</p>' +
+      list.map((p) => {
+        const rec = state.writing[p.id];
+        return '<button class="clip" type="button" data-id="' + esc(p.id) + '">' +
+          '<span class="clip-ic">' + icon('pen') + '</span>' +
+          '<span class="clip-body"><b>' + esc(p.title) + '</b><span>' + p.targetWords + ' كلمة · ' + p.checklist.length + ' نقاط مراجعة</span></span>' +
+          '<span class="clip-badge' + (rec ? '' : ' none') + '">' + (rec ? rec.score + '%' : 'جديد') + '</span></button>';
+      }).join('');
+    $$('#view .clip').forEach((b) => b.addEventListener('click', () => go('#/write/' + b.getAttribute('data-id'))));
+  };
+
+  VIEWS.writeItem = function (seg) {
+    setTab('train');
+    const p = (DATA.writing || []).filter((x) => x.id === seg[1])[0];
+    const host = $('#view');
+    if (!p) { go('#/write'); return; }
+    setTitle(p.title, true);
+    const draftKey = 'tafreeg.v1.wdraft.' + p.id;
+    let started = Date.now(), timer = null;
+    host.innerHTML =
+      '<div class="card card-flat"><b>' + esc(p.title) + '</b><p style="margin:8px 0 0">' + esc(p.brief) + '</p>' +
+      '<p class="tiny" style="margin-top:8px">الهدف: ' + p.targetWords + ' كلمة · ' + p.tips.join(' · ') + '</p></div>' +
+      '<div class="row-even" style="margin:10px 0"><span class="chip chip-plain" id="wCount">0 كلمة</span>' +
+      '<span class="chip chip-plain" id="wClock">0:00</span></div>' +
+      '<textarea class="ta" id="wTa" dir="rtl" lang="ar" placeholder="اكتب هنا…" spellcheck="false"></textarea>' +
+      '<div class="row-even" style="margin-top:10px"><button class="btn btn-primary" id="wCheck" type="button">صحّح النص</button>' +
+      '<button class="btn btn-ghost" id="wExport" type="button">حفظ نص للتسليم</button></div>' +
+      '<div id="wOut"></div>';
+    const ta = $('#wTa');
+    try { const d = localStorage.getItem(draftKey); if (d) ta.value = d; } catch (e) { }
+    const Tr = T();
+    const upd = () => {
+      const n = Tr ? Tr.countWords(ta.value) : 0;
+      $('#wCount').textContent = n + ' كلمة';
+      if (!started && ta.value.trim().length) { started = Date.now(); }
+      try { localStorage.setItem(draftKey, ta.value); } catch (e) { }
+    };
+    ta.addEventListener('input', upd);
+    upd();
+    timer = setInterval(() => {
+      if (!started) return;
+      const s = Math.round((Date.now() - started) / 1000);
+      $('#wClock').textContent = mmss(s);
+    }, 1000);
+    window.addEventListener('hashchange', () => clearInterval(timer), { once: true });
+
+    $('#wExport').addEventListener('click', () => {
+      const txt = cleanForDelivery(ta.value);
+      if (!txt) { toast('اكتب حاجة الأول'); return; }
+      const name = 'tafreeg-writing-' + p.id + '.txt';
+      if (downloadText(name, txt)) toast('اتحفظ: ' + name); else toast('مش قادر أحفظ الملف');
+    });
+
+    $('#wCheck').addEventListener('click', () => {
+      const txt = ta.value;
+      if (Tr && Tr.countWords(txt) < 10) { toast('اكتب ١٠ كلمات على الأقل'); return; }
+      const secs = started ? Math.round((Date.now() - started) / 1000) : 0;
+      const res = Tr.checkWriting(txt, p, secs);
+      const rec = state.writing[p.id] || { score: 0, tries: 0 };
+      rec.tries++; rec.score = Math.max(rec.score || 0, res.score); rec.words = res.words; rec.cpm = res.cpm || rec.cpm || 0; rec.at = Date.now();
+      state.writing[p.id] = rec;
+      save();
+      const checklist = p.checklist.map((c) => '<span class="chip chip-plain">' + esc(c) + '</span>').join('');
+      $('#wOut').innerHTML =
+        '<div class="card" style="margin-top:14px">' +
+        '<div class="acc-ring" style="--p:' + res.score + '%"><b>' + res.score + '%</b><span>جودة</span></div>' +
+        '<div class="counts"><div class="count"><b>' + res.words + '</b><span>كلمة</span></div>' +
+        '<div class="count"><b>' + res.sentences + '</b><span>جملة</span></div>' +
+        '<div class="count"><b>' + res.paragraphs + '</b><span>فقرة</span></div>' +
+        '<div class="count"><b>' + (res.cpm || '—') + '</b><span>كلمة/دقيقة</span></div></div>' +
+        (res.issues.length
+          ? '<ul class="sm-advice">' + res.issues.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>'
+          : '<p class="tiny center">مفيش ملاحظات شكلية — راجع النقاط اللي تحت قبل التسليم.</p>') +
+        '<p class="tiny" style="margin-top:10px">راجع إن النص فيه:</p><div class="chips">' + checklist + '</div>' +
+        '</div>';
+      window.scrollTo({ top: $('#wOut').getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' });
+    });
+  };
+
+  /* ---------- الترجمة ---------- */
+  VIEWS.transList = function () {
+    setTab('train');
+    setTitle('ترجمة', true);
+    const list = DATA.translation || [];
+    const host = $('#view');
+    if (!list.length) { host.innerHTML = '<div class="card"><p class="tiny">مفيش جمل متحمّلة.</p></div>'; return; }
+    host.innerHTML = '<p class="tiny" style="margin-bottom:12px">ترجم الجملة، وبعدها شوف الترجمة المرجعية والفرق بينها وبين كلامك.</p>' +
+      list.map((it) => {
+        const rec = state.translation[it.id];
+        return '<button class="clip" type="button" data-id="' + esc(it.id) + '">' +
+          '<span class="clip-ic">' + icon('globe') + '</span>' +
+          '<span class="clip-body"><b' + latinDir(it.source) + '>' + esc(it.source.length > 42 ? it.source.slice(0, 42) + '…' : it.source) + '</b>' +
+          '<span>' + (it.dir === 'en-ar' ? 'إنجليزي ← عربي' : 'عربي ← إنجليزي') + '</span></span>' +
+          '<span class="clip-badge' + (rec ? '' : ' none') + '">' + (rec ? rec.score + '%' : 'جديد') + '</span></button>';
+      }).join('');
+    $$('#view .clip').forEach((b) => b.addEventListener('click', () => go('#/trans/' + b.getAttribute('data-id'))));
+  };
+
+  VIEWS.transItem = function (seg) {
+    setTab('train');
+    const it = (DATA.translation || []).filter((x) => x.id === seg[1])[0];
+    const host = $('#view');
+    if (!it) { go('#/trans'); return; }
+    setTitle('ترجمة', true);
+    const toEn = it.dir === 'ar-en';
+    host.innerHTML =
+      '<div class="card card-flat"><p class="tiny">الجملة الأصلية</p>' +
+      '<p style="font-size:17px;margin:6px 0 0"' + latinDir(it.source) + '>' + esc(it.source) + '</p></div>' +
+      '<textarea class="ta" id="tTa" dir="' + (toEn ? 'ltr' : 'rtl') + '" lang="' + (toEn ? 'en' : 'ar') + '" placeholder="' + (toEn ? 'Type your translation…' : 'اكتب ترجمتك…') + '" spellcheck="false"></textarea>' +
+      '<div class="row-even" style="margin-top:10px"><button class="btn btn-primary" id="tCheck" type="button">قارن بالمرجع</button>' +
+      '<button class="btn btn-ghost" id="tReveal" type="button">ورّيني المرجع</button></div>' +
+      '<div id="tOut"></div>';
+    const ta = $('#tTa');
+    $('#tReveal').addEventListener('click', () => {
+      $('#tOut').innerHTML = '<div class="card" style="margin-top:14px"><p class="tiny">الترجمة المرجعية</p>' +
+        '<p style="font-size:16px;margin:6px 0 0"' + latinDir(it.reference) + '>' + esc(it.reference) + '</p>' +
+        (it.note ? '<p class="tiny" style="margin-top:8px">' + esc(it.note) + '</p>' : '') + '</div>';
+    });
+    $('#tCheck').addEventListener('click', () => {
+      const Tr = T();
+      if (!ta.value.trim()) { toast('اكتب ترجمتك الأول'); return; }
+      const res = Tr.compareToReference(ta.value, it.reference);
+      const rec = state.translation[it.id] || { score: 0, tries: 0 };
+      rec.tries++; rec.score = Math.max(rec.score || 0, res.score); rec.at = Date.now();
+      state.translation[it.id] = rec; save();
+      $('#tOut').innerHTML =
+        '<div class="card" style="margin-top:14px">' +
+        '<div class="acc-ring" style="--p:' + res.score + '%"><b>' + res.score + '%</b><span>تطابق</span></div>' +
+        '<div class="diff-block"><h4>المرجع</h4><div class="diff"' + latinDir(it.reference) + '>' + esc(it.reference) + '</div></div>' +
+        '<div class="diff-block"><h4>ترجمتك</h4><div class="diff"' + latinDir(ta.value) + '>' + esc(ta.value) + '</div></div>' +
+        (res.missing.length ? '<p class="tiny" style="margin-top:10px">ناقص عندك: <b>' + esc(res.missing.slice(0, 8).join(' · ')) + '</b></p>' : '') +
+        (res.extra.length ? '<p class="tiny">زيادة عندك: ' + esc(res.extra.slice(0, 8).join(' · ')) + '</p>' : '') +
+        (it.note ? '<p class="tiny" style="margin-top:10px">ملاحظة: ' + esc(it.note) + '</p>' : '') +
+        '<p class="tiny" style="margin-top:10px">المرجع مش الترجمة الوحيدة الصح — لو معناك صح، التطبيق بيحسب الكلمات المشتركة بس.</p>' +
+        '</div>';
+      window.scrollTo({ top: $('#tOut').getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' });
+    });
+  };
+
+  /* ---------- التلخيص ---------- */
+  VIEWS.sumList = function () {
+    setTab('train');
+    setTitle('تلخيص', true);
+    const list = DATA.summarizing || [];
+    const host = $('#view');
+    if (!list.length) { host.innerHTML = '<div class="card"><p class="tiny">مفيش نصوص متحمّلة.</p></div>'; return; }
+    host.innerHTML = '<p class="tiny" style="margin-bottom:12px">اقرا النص، ولخّصه في حدود عدد الكلمات المكتوب. التطبيق يشوف النقاط الأساسية اللي لازم تكون موجودة.</p>' +
+      list.map((it) => {
+        const rec = state.summary[it.id];
+        return '<button class="clip" type="button" data-id="' + esc(it.id) + '">' +
+          '<span class="clip-ic">' + icon('book') + '</span>' +
+          '<span class="clip-body"><b>' + esc(it.title) + '</b><span>' + it.keyPoints.length + ' نقاط · حتى ' + it.maxWords + ' كلمة</span></span>' +
+          '<span class="clip-badge' + (rec ? '' : ' none') + '">' + (rec ? rec.score + '%' : 'جديد') + '</span></button>';
+      }).join('');
+    $$('#view .clip').forEach((b) => b.addEventListener('click', () => go('#/sum/' + b.getAttribute('data-id'))));
+  };
+
+  VIEWS.sumItem = function (seg) {
+    setTab('train');
+    const it = (DATA.summarizing || []).filter((x) => x.id === seg[1])[0];
+    const host = $('#view');
+    if (!it) { go('#/sum'); return; }
+    setTitle(it.title, true);
+    host.innerHTML =
+      '<div class="card card-flat"><b>' + esc(it.title) + '</b><p style="margin:8px 0 0;line-height:1.9">' + esc(it.passage) + '</p></div>' +
+      '<p class="tiny" style="margin:12px 0 6px">لخّص في ' + it.maxWords + ' كلمة أو أقل:</p>' +
+      '<textarea class="ta" id="sTa" dir="rtl" lang="ar" placeholder="التلخيص…" spellcheck="false"></textarea>' +
+      '<div class="row-even" style="margin-top:10px"><button class="btn btn-primary" id="sCheck" type="button">صحّح التلخيص</button></div>' +
+      '<div id="sOut"></div>';
+    $('#sCheck').addEventListener('click', () => {
+      const Tr = T();
+      const txt = $('#sTa').value;
+      if (!txt.trim()) { toast('اكتب التلخيص الأول'); return; }
+      const res = Tr.checkSummary(txt, it);
+      const rec = state.summary[it.id] || { score: 0, tries: 0 };
+      rec.tries++; rec.score = Math.max(rec.score || 0, res.score); rec.words = res.words; rec.at = Date.now();
+      state.summary[it.id] = rec; save();
+      $('#sOut').innerHTML =
+        '<div class="card" style="margin-top:14px">' +
+        '<div class="acc-ring" style="--p:' + res.score + '%"><b>' + res.score + '%</b><span>تغطية</span></div>' +
+        '<div class="counts"><div class="count"><b>' + res.words + '</b><span>كلمة</span></div>' +
+        '<div class="count"><b>' + res.covered.length + '/' + it.keyPoints.length + '</b><span>نقاط</span></div></div>' +
+        (res.covered.length ? '<p class="tiny">غطّيت: <b>' + esc(res.covered.join(' · ')) + '</b></p>' : '') +
+        (res.missed.length ? '<p class="tiny">ناقص: <b>' + esc(res.missed.join(' · ')) + '</b></p>' : '') +
+        (res.words > it.maxWords ? '<p class="tiny">طوّل شوية — قلّل ' + (res.words - it.maxWords) + ' كلمة.</p>' : '') +
+        '</div>';
+    });
+  };
+
+  /* ---------- خطة التمرين ---------- */
+  VIEWS.plan = function () {
+    setTab('progress');
+    setTitle('إيه اللي محتاج أتمرن عليه', true);
+    const agg = aggregateNow() || {};
+    const et = agg.errorTypes || { missing: 0, spelling: 0, extra: 0, wrong: 0 };
+    const weakest = (agg.weakestWords || []).slice(0, 8);
+    const items = [];
+    if (weakest.length) {
+      items.push({ t: 'كلمات بتغلط فيها كتير', d: weakest.map((w) => '«' + w.word + '» ×' + w.misses).join(' · '), b: 'تمرين على الكلمات دي', go: '#/train/drill' });
+    }
+    const total = et.missing + et.spelling + et.extra + et.wrong;
+    if (total) {
+      const worst = Object.keys(et).sort((a, b) => et[b] - et[a])[0];
+      const map = { missing: ['كلمات ناقصة', 'بنسيب كلمات من غير ما نكتبها — ركّز في السرعة مش في الاختصار.', '#/train/clip/' + ((DATA.clips[0] || {}).id || '')], spelling: ['إملاء', 'غلطات إملائية — تمرين الكتابة هيظبط ده.', '#/train/typing'], extra: ['كلمات زيادة', 'بتكتب كلمات مش في الصوت — اسمع تاني قبل ما تكتب.', '#/train/clips'], wrong: ['كلمات غلط', 'بتسمع الكلمة غلط — جرّب سرعة ٠٫٧٥× في المقاطع.', '#/train/clips'] };
+      const w = map[worst] || map.wrong;
+      items.push({ t: w[0] + ' (' + et[worst] + ')', d: w[1], b: 'روح للتمرين', go: w[2] });
+    }
+    if (state.lint && state.lint.score < 85) {
+      items.push({ t: 'قواعد GoTranscript', d: 'آخر درجة امتثال ' + state.lint.score + '% وفيه ' + (state.lint.issues || 0) + ' ملاحظة. القواعد السبع لازم تبقى تلقائية قبل الشغل الحقيقي.', b: 'راجع القواعد', go: '#/train/rules' });
+    }
+    const wRecs = Object.keys(state.writing || {}).map((k) => state.writing[k].score || 0);
+    if (!wRecs.length || Math.max.apply(null, wRecs) < 70) {
+      items.push({ t: 'كتابة محتوى', d: 'النص لازم يطلع منظم ومباشر — جرّب برومبت واحد واقرا الملاحظات.', b: 'افتح الكتابة', go: '#/write' });
+    }
+    const tRecs = Object.keys(state.translation || {}).map((k) => state.translation[k].score || 0);
+    if (!tRecs.length || Math.max.apply(null, tRecs) < 70) {
+      items.push({ t: 'ترجمة', d: 'الترجمة بتزود سعر الدقيقة في شغل التفريغ — ابدأ بجمل قصيرة.', b: 'افتح الترجمة', go: '#/trans' });
+    }
+    const sRecs = Object.keys(state.summary || {}).map((k) => state.summary[k].score || 0);
+    if (!sRecs.length) {
+      items.push({ t: 'تلخيص', d: 'تلخيص سريع بيوري إنك فهمت النص — ده اللي بيفرق في التقييم.', b: 'افتح التلخيص', go: '#/sum' });
+    }
+    if (!items.length) items.push({ t: 'كله تمام', d: 'مفيش ضعف واضح دلوقتي. كمّل مقاطع جديدة عشان الأرقام تبان.', b: 'مقاطع جديدة', go: '#/train/clips' });
+
+    $('#view').innerHTML = '<p class="tiny" style="margin-bottom:12px">الخطة دي بتتغير لوحدها حسب آخر تدريب. كل بند جواه زرار يوديك للتمرين المناسب.</p>' +
+      items.map((it, i) => '<div class="card card-flat"><b>' + esc(it.t) + '</b><p class="tiny" style="margin:6px 0 10px">' + esc(it.d) + '</p>' +
+        '<button class="btn btn-primary" type="button" data-go="' + esc(it.go) + '">' + esc(it.b) + '</button></div>').join('');
+    $$('#view [data-go]').forEach((b) => b.addEventListener('click', () => go(b.getAttribute('data-go'))));
+  };
+
+  /* ---------- الشارات ---------- */
+  VIEWS.badges = function () {
+    setTab('progress');
+    setTitle('الشارات', true);
+    const Tr = T();
+    const st = allStats();
+    const lv = Tr.levelOf(Tr.xpOf(st));
+    const badges = Tr.badgesOf(st);
+    const got = badges.filter((b) => b.got).length;
+    $('#view').innerHTML =
+      '<div class="card"><div class="stats"><div class="stat"><b>' + esc(lv.level) + '</b><span>المستوى</span></div>' +
+      '<div class="stat"><b>' + lv.xp + '</b><span>نقطة</span></div>' +
+      '<div class="stat"><b>' + got + '/' + badges.length + '</b><span>شارة</span></div></div>' +
+      '<div class="bar-row"><span>للمستوى اللي بعده</span><div class="bar"><i style="width:' + lv.pct + '%"></i></div><b>' + lv.pct + '%</b></div></div>' +
+      '<div class="card"><h2>الشارات</h2>' +
+      badges.map((b) => '<div class="bar-row"><span>' + (b.got ? '🏅 ' : '⬜ ') + esc(b.label) + '<br><span class="tiny">' + esc(b.desc) + '</span></span><b>' + (b.got ? '✓' : '—') + '</b></div>').join('') +
+      '</div>';
   };
 
   /* ---------------- weakest-words drill ---------------- */

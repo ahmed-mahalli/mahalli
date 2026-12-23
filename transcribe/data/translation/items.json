@@ -1,6 +1,17 @@
 {
- "version": 0,
- "status": "soon",
- "note": "مسار الترجمة هيبدأ لما الإنجليزي يتحسن: جمل قصيرة عربي/إنجليزي، ترجمة مرجعية، ومقارنة.",
- "items": []
+  "version": 1,
+  "status": "open",
+  "note": "جمل قصيرة للترجمة من وإلى الإنجليزي، وكل جملة ليها ترجمة مرجعية، والتطبيق يقارن كلامك بيها ويوريك الفرق.",
+  "items": [
+    {"id": "t1", "dir": "en-ar", "source": "Please send the final transcript before noon tomorrow.", "reference": "من فضلك ابعت النص النهائي قبل الضهر بكرة.", "note": "«before noon» = قبل الظهر، مش «قبل النص»."},
+    {"id": "t2", "dir": "en-ar", "source": "The client asked for a revised version with time codes.", "reference": "العميل طلب نسخة معدّلة بالتوقيتات.", "note": "time codes = التوقيتات."},
+    {"id": "t3", "dir": "en-ar", "source": "I could not hear the last two words clearly.", "reference": "مقدرتش أسمع آخر كلمتين بوضوح.", "note": "could not = مقدرتش/لم أستطع."},
+    {"id": "t4", "dir": "en-ar", "source": "The recording is forty minutes long and has two speakers.", "reference": "التسجيل مدته أربعين دقيقة وفيه متحدثين اتنين.", "note": "لاحظ ترتيب الرقم قبل الاسم."},
+    {"id": "t5", "dir": "en-ar", "source": "We will pay within three business days.", "reference": "هنحوّل الفلوس في خلال تلات أيام عمل.", "note": "business days = أيام عمل."},
+    {"id": "t6", "dir": "ar-en", "source": "الملف ناقص جزء في الآخر، محتاج تراجعه تاني.", "reference": "The file is missing a part at the end; it needs another review.", "note": "«محتاج تراجعه» = needs another review."},
+    {"id": "t7", "dir": "ar-en", "source": "الصوت فيه تشويش بسيط في الدقيقة العاشرة.", "reference": "There is slight noise in the audio at minute ten.", "note": "تشويش = noise."},
+    {"id": "t8", "dir": "ar-en", "source": "ابعتلي النسخة النهائية على الإيميل النهاردة.", "reference": "Send me the final version by email today.", "note": "«النهاردة» = today."},
+    {"id": "t9", "dir": "ar-en", "source": "أنا مش متأكد من اسم الشركة، هتأكد منه وأبعتلك.", "reference": "I am not sure about the company name; I will check it and send it to you.", "note": "الفاصلة المنقوطة بتفصل الجملتين."},
+    {"id": "t10", "dir": "ar-en", "source": "المتحدث التاني بيتكلم بسرعة أكتر من الأول.", "reference": "The second speaker talks faster than the first.", "note": "المتحدث التاني = the second speaker."}
+  ]
 }

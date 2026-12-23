@@ -1,10 +1,10 @@
 /* تفريغ service worker — only touches its own caches on this origin */
 const PREFIX = 'tafreeg-';
-const V = PREFIX + 'v1.3.1';
+const V = PREFIX + 'v1.4.0';
 const CORE = [
-  './', './index.html', './app.css', './app.js', './modules/rules-linter.js', './modules/analytics.js', './modules/smart-report.js', './modules/coach.js', './check.js', './check-tafreeg.js', './modules/numbers.js', './manifest.webmanifest', './door.json',
+  './', './index.html', './app.css', './app.js', './modules/rules-linter.js', './modules/analytics.js', './modules/smart-report.js', './modules/coach.js', './check.js', './check-tafreeg.js', './modules/tracks.js', './modules/numbers.js', './manifest.webmanifest', './door.json',
   './data/app.json', './data/transcribe/rules.json', './data/transcribe/typing.json',
-  './data/transcribe/clips.json', './data/writing/prompts.json', './data/translation/items.json', './data/lessons.json',
+  './data/transcribe/clips.json', './data/writing/prompts.json', './data/translation/items.json', './data/lessons.json', './data/summarizing/items.json', './modules/tracks.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
 ];
 
