@@ -1,3 +1,15 @@
+/* توافق مع WebView قديم: \p{L} مش مدعوم قبل Chrome 64 وبيوقف الملف كله عند التحميل. */
+var RX = (function () {
+  var CLS = '[^0-9A-Za-z\\u0621-\\u064A\\u0671-\\u06D3\\u0660-\\u0669\\u06F0-\\u06F9]';
+  var CLSU = '[^\\p{L}\\p{N}]';
+  function mk(src, flags) { try { return new RegExp(src, flags); } catch (e) { return new RegExp(CLS, flags); } }
+  return {
+    nonWord: mk(CLSU, 'gu'),
+    run: mk(CLSU + '+', 'gu'),
+    end: mk(CLSU + '+$', 'gu'),
+    edge: mk('^' + CLSU + '+|' + CLSU + '+$', 'gu')
+  };
+})();
 /* tracks.js — منطق مسارات الكتابة والترجمة والتلخيص + المستويات والشارات.
    بدون أي مكتبة، ES5، وشغال offline. كل الدوال نقية عشان تتجرّب لوحدها. */
 (function () {
@@ -13,7 +25,7 @@
       .replace(/\u0626/g, '\u064A')
       .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
       .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .replace(RX.run, ' ')
       .replace(/^\s+|\s+$/g, '');
   }
   function words(s) { var n = norm(s); return n ? n.split(/\s+/) : []; }

@@ -1,3 +1,15 @@
+/* توافق مع WebView قديم: \p{L} مش مدعوم قبل Chrome 64 وبيوقف الملف كله عند التحميل. */
+var RX = (function () {
+  var CLS = '[^0-9A-Za-z\\u0621-\\u064A\\u0671-\\u06D3\\u0660-\\u0669\\u06F0-\\u06F9]';
+  var CLSU = '[^\\p{L}\\p{N}]';
+  function mk(src, flags) { try { return new RegExp(src, flags); } catch (e) { return new RegExp(CLS, flags); } }
+  return {
+    nonWord: mk(CLSU, 'gu'),
+    run: mk(CLSU + '+', 'gu'),
+    end: mk(CLSU + '+$', 'gu'),
+    edge: mk('^' + CLSU + '+|' + CLSU + '+$', 'gu')
+  };
+})();
 /*!
  * Tafreeg Coach — مدرّب قواعد محلي بدون نت.
  * قاموس قواعد عربي + بحث بالكلمات المفتاحية + أمثلة من تمرين المستخدم نفسه.
@@ -19,7 +31,7 @@
       .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
       .replace(/\u0649/g, '\u064A')
       .replace(/\u0629/g, '\u0647')
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .replace(RX.run, ' ')
       .toLowerCase()
       .trim();
   }
@@ -27,7 +39,7 @@
   function rawNorm(s) {
     return String(s || '')
       .replace(DIAC, '')
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .replace(RX.run, ' ')
       .toLowerCase()
       .trim();
   }
@@ -355,12 +367,12 @@
     var words = ref.split(/\s+/).filter(Boolean);
     var word = null;
     for (var i = 0; i < words.length; i++) {
-      var clean = words[i].replace(DIAC, '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+      var clean = words[i].replace(DIAC, '').replace(RX.edge, '');
       if (clean && test(clean)) { word = clean; break; }
     }
     if (!word) return '';
     var typedWords = String(typed || '').split(/\s+/)
-      .map(function (w) { return w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''); })
+      .map(function (w) { return w.replace(RX.edge, ''); })
       .filter(Boolean);
     var hit = typedWords.indexOf(word) > -1;
     return 'من تمرينك: «' + word + '»' + (typed ? (hit ? ' — كتبتها صح ✓' : ' — راجعها في النص اللي كتبته') : '');

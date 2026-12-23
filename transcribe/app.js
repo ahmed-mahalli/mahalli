@@ -1,6 +1,15 @@
 /* تفريغ — offline training PWA. No dependencies. */
 'use strict';
 (function () {
+  /* توافق مع WebView قديم: \p{L} مش مدعوم قبل Chrome 64 وبيوقف الملف كله عند التحميل.
+     فبنبني التعبيرات بـ new RegExp جوه try، ولو مش مدعومة بنرجع لمدى الحروف العربي/اللاتيني. */
+  var RX = (function () {
+    var CLS = '[^0-9A-Za-z\\u0621-\\u064A\\u0671-\\u06D3\\u0660-\\u0669\\u06F0-\\u06F9]';
+    var CLSU = '[^\\p{L}\\p{N}]';
+    function mk(src, flags) { try { return new RegExp(src, flags); } catch (e) { return new RegExp(CLS, flags); } }
+    function mkEdge(flags) { try { return new RegExp('^' + CLSU + '+|' + CLSU + '+$', flags); } catch (e) { return new RegExp('^' + CLS + '+|' + CLS + '+$', flags); } }
+    return { nonWord: mk(CLSU, 'gu'), run: mk(CLSU + '+', 'gu'), end: mk(CLSU + '+$', 'gu'), edge: mkEdge('gu') };
+  })();
   /* ---------------- tiny helpers ---------------- */
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -131,7 +140,7 @@
       .replace(/\u0626/g, '\u064A')
       .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
       .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
-      .replace(/[^\p{L}\p{N}]/gu, '');
+      .replace(RX.nonWord, '');
   }
   function tokens(text) {
     const out = [];
@@ -1017,13 +1026,13 @@
     });
     // فروق شكلية: الكلمة صح بس الرسم مختلف (تشكيل/همزة/تاء مربوطة) — مش غلطة.
     const shapeOnly = [];
-    const lettersOf = (x) => String(x).replace(/[\u064B-\u065F\u0670]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+    const lettersOf = (x) => String(x).replace(/[\u064B-\u065F\u0670]/g, '').replace(RX.nonWord, '');
     sc.ops.forEach((o) => {
       if (o.t !== 'ok' || o.r == null || o.u == null) return;
       const r = sc.refT[o.r], u = sc.usrT[o.u];
       if (!r || !u) return;
       // نفس الكلمة بالحروف، بس الرسم مختلف (همزة/تاء مربوطة/تشكيل) — مش غلطة ومش ترقيم
-      const strip = (x) => String(x).replace(/[^\p{L}\p{N}]+$/gu, '');
+      const strip = (x) => String(x).replace(RX.end, '');
       if (lettersOf(r.raw) !== lettersOf(u.raw) && normWord(r.raw) === normWord(u.raw) && !shapeOnly.some((x) => x.got === strip(u.raw))) {
         shapeOnly.push({ got: strip(u.raw), right: strip(r.raw) });
       }

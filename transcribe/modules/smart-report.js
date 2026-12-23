@@ -1,3 +1,15 @@
+/* توافق مع WebView قديم: \p{L} مش مدعوم قبل Chrome 64 وبيوقف الملف كله عند التحميل. */
+var RX = (function () {
+  var CLS = '[^0-9A-Za-z\\u0621-\\u064A\\u0671-\\u06D3\\u0660-\\u0669\\u06F0-\\u06F9]';
+  var CLSU = '[^\\p{L}\\p{N}]';
+  function mk(src, flags) { try { return new RegExp(src, flags); } catch (e) { return new RegExp(CLS, flags); } }
+  return {
+    nonWord: mk(CLSU, 'gu'),
+    run: mk(CLSU + '+', 'gu'),
+    end: mk(CLSU + '+$', 'gu'),
+    edge: mk('^' + CLSU + '+|' + CLSU + '+$', 'gu')
+  };
+})();
 /*!
  * Tafreeg Smart Report — تقرير تصحيح ذكي بعد كل تمرين تفريغ.
  * بيشتغل بالكامل جوه التطبيق بدون نت: محاذاة كلمات + قواعد إملاء وترقيم + تفسير لكل غلطة.
@@ -107,7 +119,7 @@
       .replace(/[\u0626]/g, '\u064A')
       .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
       .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
-      .replace(/[^\p{L}\p{N}]/gu, '')
+      .replace(RX.nonWord, '')
       .toLowerCase();
   }
 
