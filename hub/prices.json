@@ -1,23 +1,23 @@
 {
- "updated": "2026-12-22",
+ "updated": "2026-12-23",
  "rates": {
-  "USD": 53.77,
+  "USD": 53.78,
   "G21": 5625,
   "G24": 6429
  },
  "stocks": {
-  "ETEL": 146.22,
-  "ETRS": 11.53,
-  "INFI": 142.72,
-  "EGAS": 45.67,
-  "SWDY": 111.0,
-  "ARCC": 56.4,
-  "RUBX": 7.61,
-  "ZMID": 6.15,
-  "SVCE": 8.49,
-  "MPCO": 2.2,
-  "MCRO": 1.19,
-  "EGAL": 278.2
+  "ETEL": 145.5,
+  "ETRS": 11.48,
+  "INFI": 142.5,
+  "EGAS": 45.59,
+  "SWDY": 110.62,
+  "ARCC": 55.41,
+  "RUBX": 7.17,
+  "ZMID": 6.1,
+  "SVCE": 8.41,
+  "MPCO": 2.17,
+  "MCRO": 1.2,
+  "EGAL": 275.09
  },
- "source": "EGX close + USD/EGP + gold gram · INFI آخر تداول 2026-12-21"
+ "source": "EGX close + USD/EGP + gold gram · USD ٢٣ ديسمبر إغلاق ياهو"
 }
