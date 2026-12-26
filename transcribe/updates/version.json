@@ -1,0 +1,25 @@
+{
+ "version": "1.5.2",
+ "base": "1.5.1",
+ "released": "2026-12-26",
+ "kind": "content",
+ "notes": [
+  "تحديث صغير من جوه التطبيق: بينزّل اللي اتغير بس (غالبًا أقل من 200 كيلوبايت)",
+  "شاشة «التحديثات» في تقدّمي: فحص وتنزيل بضغطة، وحجم التحديث بالكيلوبايت",
+  "رجوع تلقائي للنسخة المضمّنة لو التحديث ما اشتغلش",
+  "برومبتات كتابة جديدة: شكر عميل، ورد على تقييم سلبي"
+ ],
+ "content": {
+  "url": "content-1.5.2.json",
+  "sha256": "e568aa2a0c66ab0dee803b77e9573b1b08b230062ce032c153b1dc549ba4b3ea",
+  "size": 123183
+ },
+ "full": {
+  "android": {
+   "url": "https://drive.google.com/file/d/14HeKsd9hFnjcxS3roS13c9Xm1THFvjnr/view"
+  },
+  "windows": {
+   "url": "https://drive.google.com/file/d/14_bNjuDxwOj__1OfBl9v7nt-03cdxHiG/view"
+  }
+ }
+}

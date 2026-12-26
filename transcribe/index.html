@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-app-version="1.5.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -100,15 +100,58 @@ window.addEventListener('unhandledrejection', function (e) {
   </div>
 </div>
 
-<script src="lessons-data.js"></script>
-<script src="modules/numbers.js"></script>
-<script src="modules/rules-linter.js"></script>
-<script src="modules/smart-report.js"></script>
-<script src="modules/analytics.js"></script>
-<script src="modules/coach.js"></script>
-<script src="modules/tracks.js"></script>
-<script src="check.js"></script>
-<script src="app.js"></script>
-<script src="check-tafreeg.js"></script>
+<script>
+/* محمّل التحديثات: لو المستخدم نزّل تحديث صغير من جوه التطبيق، ملفاته بتتخزن
+   في ذاكرة الجهاز وبتاخد الأولوية على الملفات المضمّنة. ولو التطبيق مفتحش
+   خلال ٨ ثواني، المحمّل بيمسح التحديث ويرجع للنسخة المضمّنة تلقائيًا. */
+(function () {
+  var ORDER = ['lessons-data.js', 'modules/numbers.js', 'modules/rules-linter.js', 'modules/smart-report.js',
+    'modules/analytics.js', 'modules/coach.js', 'modules/tracks.js', 'modules/update.js', 'check.js',
+    'databundle.js', 'app.js', 'check-tafreeg.js'];
+  var bundled = document.documentElement.getAttribute('data-app-version') || '';
+  var overlay = null;
+  try { overlay = JSON.parse(localStorage.getItem('tafreeg.v1.bundle') || 'null'); } catch (e) { overlay = null; }
+  if (overlay && (!overlay.files || !overlay.version)) overlay = null;
+  if (overlay && bundled && cmpVer(overlay.version, bundled) <= 0) { overlay = null; }
+  function cmpVer(a, b) {
+    var x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number);
+    for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); }
+    return 0;
+  }
+  window.__TAFREEG_OVERLAY__ = overlay;
+  if (overlay && overlay.files['app.css']) {
+    var st = document.createElement('style');
+    st.textContent = overlay.files['app.css'];
+    document.head.appendChild(st);
+  }
+  function srcFor(f) {
+    var code = overlay && overlay.files ? overlay.files[f] : null;
+    if (code == null) return f;
+    try { return URL.createObjectURL(new Blob([code], { type: 'application/javascript' })); } catch (e) { return f; }
+  }
+  var i = 0;
+  function next() {
+    if (i >= ORDER.length) return;
+    var f = ORDER[i++];
+    var el = document.createElement('script');
+    el.src = srcFor(f);
+    el.onload = next;
+    el.onerror = next;
+    document.body.appendChild(el);
+  }
+  next();
+  if (overlay) {
+    setTimeout(function () {
+      if (!window.__TAFREEG_BOOT_OK) {
+        try {
+          localStorage.removeItem('tafreeg.v1.bundle');
+          localStorage.setItem('tafreeg.v1.bundle.rolledback', String(Date.now()));
+        } catch (e) { }
+        location.reload();
+      }
+    }, 8000);
+  }
+})();
+</script>
 </body>
 </html>

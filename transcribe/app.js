@@ -235,6 +235,9 @@
   /* ---------------- data ---------------- */
   const DATA = { app: null, rules: null, typing: null, clips: null };
   async function getJSON(p) {
+    // أي بيانات نزلت مع تحديث صغير من جوه التطبيق بتاخد الأولوية على المضمّن.
+    const ov = window.__TAFREEG_OVERLAY__;
+    if (ov && ov.data && ov.data[p]) return ov.data[p];
     // الدروس بتيجي من ملف JS مضمّن (lessons-data.js) عشان مفيش fetch عليها خالص،
     // وباقي البيانات ليها باكدل في نسخة الـAPK.
     if (p === 'data/lessons.json' && window.__TAFREEG_LESSONS__) {
@@ -259,6 +262,7 @@
       getJSON('data/summarizing/items.json').catch(() => ({ items: [] }))
     ]);
     DATA.app = app; DATA.rules = rules; DATA.typing = typing; DATA.clips = clips.clips;
+    window.__TAFREEG_VERSION__ = (app && app.app && app.app.version) || '';
     DATA.lessons = (lessons && lessons.lessons) || [];
     DATA.writing = (writing && writing.prompts) || [];
     DATA.translation = (translation && translation.items) || [];
@@ -320,6 +324,7 @@
     else if (head === 'write') key = seg[1] ? 'writeItem' : 'writeList';
     else if (head === 'trans') key = seg[1] ? 'transItem' : 'transList';
     else if (head === 'sum') key = seg[1] ? 'sumItem' : 'sumList';
+    else if (head === 'updates') key = 'updates';
     const fn = VIEWS[key];
     const box = $('#view');
     if (!fn) { go('#/home'); return; }
@@ -1285,7 +1290,8 @@
     const best = done.length ? Math.max.apply(null, done.map((c) => state.clips[c.id].acc)) : 0;
     $('#view').innerHTML =
       levelBox() +
-      '<div class="row-even" style="margin:0 0 12px"><button class="btn btn-primary" id="planBtn" type="button">إيه اللي محتاج أتمرن عليه</button></div>' +
+      '<div class="row-even" style="margin:0 0 12px"><button class="btn btn-primary" id="planBtn" type="button">خطتي: إيه اللي محتاج أتمرن عليه</button></div>' +
+      '<div class="row-even" style="margin:0 0 12px"><button class="btn btn-ghost" id="updBtn" type="button">التحديثات (جديد)</button></div>' +
       '<div class="stats"><div class="stat"><b>' + done.length + '/' + clips.length + '</b><span>مقاطع</span></div>' +
       '<div class="stat"><b>' + best + '%</b><span>أفضل دقة</span></div>' +
       '<div class="stat"><b>' + avg + '%</b><span>متوسط الدقة</span></div></div>' +
@@ -1373,6 +1379,8 @@
       '<p class="tiny center" style="margin-top:10px">كل حاجة محفوظة على تليفونك بس. مفيش سيرفر ومفيش تتبع.</p>';
     const planBtn = $('#planBtn');
     if (planBtn) planBtn.addEventListener('click', () => go('#/plan'));
+    const updBtn = $('#updBtn');
+    if (updBtn) updBtn.addEventListener('click', () => go('#/updates'));
     const badgesBtn = $('#badgesBtn');
     if (badgesBtn) badgesBtn.addEventListener('click', () => go('#/badges'));
     const drillBtn = $('#drillBtn');
@@ -1708,6 +1716,101 @@
       '</div>';
   };
 
+  /* ---------------- التحديثات ---------------- */
+  VIEWS.updates = function () {
+    setTab('progress');
+    setTitle('التحديثات', true);
+    const U = window.TafreegUpdate;
+    const host = $('#view');
+    if (!U) { host.innerHTML = '<div class="card"><p class="tiny">موديول التحديثات مش متحمّل.</p></div>'; return; }
+    const cur = U.currentVersion();
+    const ov = U.overlayInfo();
+    const last = U.lastCheck();
+    let found = null;
+
+    function paint(status) {
+      host.innerHTML =
+        '<div class="card"><h2>نسختك</h2>' +
+        '<div class="stats"><div class="stat"><b>' + esc(cur) + '</b><span>النسخة المضمّنة</span></div>' +
+        '<div class="stat"><b>' + (ov ? esc(ov.version) : '—') + '</b><span>تحديث مطبّق</span></div></div>' +
+        '<p class="tiny">آخر فحص: ' + (last ? new Date(last).toLocaleString('ar-EG') : 'لسه مفيش') + '</p>' +
+        '<button class="btn btn-primary" id="updCheck" type="button">افحص التحديثات</button>' +
+        (ov ? '<button class="btn btn-ghost" id="updBack" type="button" style="margin-top:8px">رجّع النسخة المضمّنة</button>' : '') +
+        '<div id="updOut"></div></div>' +
+        '<div class="card"><h2>إزاي بيشتغل</h2><p class="tiny">التحديث الصغير بينزّل الملفات اللي اتغيرت بس (الكود والبيانات)، وحجمه عادةً أقل من ميجا بدل ما تنزّل التطبيق كله. تقدّمك في التمارين مش بيتلمس. لو التحديث ما اشتغلش، التطبيق بيرجع للنسخة المضمّنة لوحده.</p></div>';
+      if (status) $('#updOut').innerHTML = status;
+      $('#updCheck').addEventListener('click', check);
+      const back = $('#updBack');
+      if (back) back.addEventListener('click', () => {
+        if (!confirm('هترجع للنسخة المضمّنة في التطبيق وتمسح التحديث الصغير؟')) return;
+        U.rollback();
+        location.reload();
+      });
+    }
+
+    async function check() {
+      const out = $('#updOut');
+      out.innerHTML = '<p class="tiny">بيدوّر على تحديث…</p>';
+      try {
+        found = await U.fetchVersion();
+      } catch (e) {
+        out.innerHTML = '<p class="tiny">مش قادر أفحص دلوقتي (' + esc(String(e.message || e)) + '). محتاج نت عشان الفحص بس — التطبيق نفسه شغال من غير نت.</p>';
+        return;
+      }
+      const newer = U.cmpVer(found.version, cur) > 0;
+      if (!newer) {
+        out.innerHTML = '<p class="tiny">إنت على آخر نسخة (' + esc(cur) + ').</p>';
+        return;
+      }
+      const notes = (found.notes || []).map((n) => '<li>' + esc(n) + '</li>').join('');
+      if (found.content) {
+        out.innerHTML = '<div class="card card-flat" style="margin-top:12px"><b>نسخة ' + esc(found.version) + ' جاهزة</b>' +
+          (notes ? '<ul class="sm-advice">' + notes + '</ul>' : '') +
+          '<p class="tiny">حجم التحديث: <b>' + U.kb(found.content.size) + ' كيلوبايت</b></p>' +
+          '<button class="btn btn-primary" id="updGo" type="button">نزّل وطبّق</button></div>';
+        $('#updGo').addEventListener('click', apply);
+        const f2 = (found.full && (found.full.android || found.full.windows)) || null;
+        if (f2 && f2.url) {
+          $('#updOut').innerHTML += '<p class="tiny" style="margin-top:10px">ولو عايز التطبيق كامل: <a href="#" id="updFull2">لينك التحميل</a></p>';
+          const a2 = $('#updFull2');
+          if (a2) a2.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            if (window.AndroidBridge && window.AndroidBridge.openExternal) window.AndroidBridge.openExternal(f2.url);
+            else window.open(f2.url, '_blank');
+          });
+        }
+      } else {
+        const full = (found.full && (found.full.android || found.full.windows)) || {};
+        const size = full.size ? (' — ' + Math.round(full.size / 1048576) + ' ميجا') : '';
+        out.innerHTML = '<div class="card card-flat" style="margin-top:12px"><b>نسخة ' + esc(found.version) + ' فيها تغييرات في التطبيق نفسه</b>' +
+          (notes ? '<ul class="sm-advice">' + notes + '</ul>' : '') +
+          '<p class="tiny">دي محتاجة تنزّل التطبيق كامل' + size + '.</p>' +
+          (full.url ? '<button class="btn btn-primary" id="updFull" type="button">افتح لينك التحميل</button>' : '<p class="tiny">لينك التحميل لسه مش متاح.</p>') +
+          '</div>';
+        const btn = $('#updFull');
+        if (btn) btn.addEventListener('click', () => {
+          const url = full.url;
+          if (window.AndroidBridge && window.AndroidBridge.openExternal) window.AndroidBridge.openExternal(url);
+          else window.open(url, '_blank');
+        });
+      }
+    }
+
+    async function apply() {
+      const out = $('#updOut');
+      out.innerHTML = '<p class="tiny">بينزّل الفرق…</p>';
+      try {
+        const res = await window.TafreegUpdate.downloadAndApply(found);
+        out.innerHTML = '<p class="tiny">تم تنزيل ' + res.kb + ' كيلوبايت (' + res.files + ' ملف). بيعيد التشغيل…</p>';
+        setTimeout(() => location.reload(), 900);
+      } catch (e) {
+        out.innerHTML = '<p class="tiny">التحديث ما اشتغلش: ' + esc(String(e.message || e)) + ' — النسخة الحالية زي ما هي.</p>';
+      }
+    }
+
+    paint('');
+  };
+
   /* ---------------- weakest-words drill ---------------- */
   VIEWS.drill = function () {
     setTab('train');
@@ -1984,8 +2087,13 @@
     render();
     // علامة إن الصفحة فتحت فعلًا — مستقلة عن الشاشة اللي المستخدم واقف عليها
     document.documentElement.setAttribute('data-ready', '1');
+    window.__TAFREEG_BOOT_OK = 1;
+    window.__TAFREEG_VERSION__ = DATA.app.version;
+    window.__TAFREEG_DATA__ = window.__TAFREEG_DATA__ || {};
     showFirstRun();
   }
 
-  document.addEventListener('DOMContentLoaded', boot);
+  // السكربت ممكن يتحمّل بعد ما الصفحة تجهز (تحميل ديناميكي في المحمّل)، فبنتأكد الأول.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
