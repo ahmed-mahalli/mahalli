@@ -4,9 +4,9 @@
   "code": 118,
   "minCode": 117,
   "patch": "https://raw.githubusercontent.com/ahmed-mahalli/mahalli/main/hub/updates/door-118-patch.zip",
-  "patchSha256": "813a7b89d3af9f0fa296f7c761ee1074c5a06f61717751d3f7562b2e1e5c5770",
-  "patchBytes": 63573,
+  "patchSha256": "746211aad3b215699b2661b3b778f7a9957276bb6ef530dc92a6e0a00c4c22a3",
+  "patchBytes": 70242,
   "apk": "https://drive.usercontent.google.com/download?id=19SYfbW36aNYoyerek2bYySnnv0-a2Lpg&export=download&confirm=t",
-  "apkBytes": 26098723,
+  "apkBytes": 26102819,
   "notes": "تحديث المحتوى"
 }
