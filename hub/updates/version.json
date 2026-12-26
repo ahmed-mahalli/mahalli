@@ -1,0 +1,12 @@
+{
+  "app": "door",
+  "version": "3.0.10",
+  "code": 118,
+  "minCode": 117,
+  "patch": "https://raw.githubusercontent.com/ahmed-mahalli/mahalli/main/hub/updates/door-118-patch.zip",
+  "patchSha256": "813a7b89d3af9f0fa296f7c761ee1074c5a06f61717751d3f7562b2e1e5c5770",
+  "patchBytes": 63573,
+  "apk": "https://drive.usercontent.google.com/download?id=19SYfbW36aNYoyerek2bYySnnv0-a2Lpg&export=download&confirm=t",
+  "apkBytes": 26098723,
+  "notes": "تحديث المحتوى"
+}
