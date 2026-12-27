@@ -1,13 +1,13 @@
 {
   "app": "door",
-  "version": "3.0.11",
-  "code": 119,
-  "minCode": 118,
-  "patch": "https://raw.githubusercontent.com/ahmed-mahalli/mahalli/main/hub/updates/door-119-patch2.zip",
-  "patchSha256": "59c8aa865eae985adbba5dad82a2879ea869257b7ff1e9d4c537c32f31d0996e",
-  "patchBytes": 73336,
-  "apk": "https://github.com/ahmed-mahalli/mahalli/releases/download/v3.0.11/door-3.0.11.apk",
-  "apkBytes": 26102819,
-  "apkSha256": "44c4eb6dc38dea806dfa50e3a89be74eb85be4d266356c55f2e8144d2beed5ad",
-  "notes": "زرار الإعدادات ⚙ في الرئيسية + كارت التحديث في الإعدادات"
+  "version": "3.0.13",
+  "code": 121,
+  "minCode": 121,
+  "patch": "",
+  "patchSha256": "",
+  "patchBytes": 0,
+  "apk": "https://drive.usercontent.google.com/download?id=1VxIX3oOyT_Y_LwKSO9cdUXUfrgssjryz&export=download&confirm=t",
+  "apkBytes": 26106915,
+  "apkSha256": "3e12d3c2dfdb89fde38abbc8c664d3029a09cd3b710d3b3db96ab1655036e72b",
+  "notes": "تبويب لكل قناة + العقود في ميديا + إصلاح عدّاد جاية"
 }
