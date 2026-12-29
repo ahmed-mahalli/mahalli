@@ -1,23 +1,23 @@
 {
- "updated": "2026-12-27",
+ "updated": "2026-12-28",
  "rates": {
   "USD": 53.83,
-  "G21": 5589,
-  "G24": 6393
+  "G21": 5550,
+  "G24": 6350
  },
  "stocks": {
-  "ETEL": 143.02,
-  "ETRS": 11.52,
-  "INFI": 141.0,
-  "EGAS": 45.55,
-  "SWDY": 111.0,
-  "ARCC": 54.84,
-  "RUBX": 6.95,
-  "ZMID": 6.27,
-  "SVCE": 8.77,
-  "MPCO": 2.17,
-  "MCRO": 1.21,
-  "EGAL": 279.07
+  "ETEL": 143.51,
+  "ETRS": 11.56,
+  "INFI": 140.48,
+  "EGAS": 45.36,
+  "SWDY": 110.37,
+  "ARCC": 55.48,
+  "RUBX": 7.26,
+  "ZMID": 6.3,
+  "SVCE": 8.6,
+  "MPCO": 2.14,
+  "MCRO": 1.22,
+  "EGAL": 279.52
  },
- "source": "EGX close 27 Dec + USD/EGP + gold gram · الدولار ٢٨ ديسمبر (CBE) · الذهب ٢٧ ديسمبر (egy.gold — مصدر واحد)"
+ "source": "EGX close 28 Dec + USD/EGP + gold gram · الدولار ٢٨ ديسمبر (CBE) · الذهب ٢٨ ديسمبر (egy.gold — مصدر واحد)"
 }
