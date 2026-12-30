@@ -1,13 +1,13 @@
 {
-  "app": "door",
-  "version": "3.0.13",
-  "code": 121,
-  "minCode": 121,
-  "patch": "",
-  "patchSha256": "",
-  "patchBytes": 0,
-  "apk": "https://drive.usercontent.google.com/download?id=1VxIX3oOyT_Y_LwKSO9cdUXUfrgssjryz&export=download&confirm=t",
-  "apkBytes": 26106915,
-  "apkSha256": "3e12d3c2dfdb89fde38abbc8c664d3029a09cd3b710d3b3db96ab1655036e72b",
-  "notes": "تبويب لكل قناة + العقود في ميديا + إصلاح عدّاد جاية"
+ "app": "door",
+ "version": "3.0.14",
+ "code": 122,
+ "minCode": 121,
+ "patch": "",
+ "patchSha256": "",
+ "patchBytes": 0,
+ "apk": "https://drive.usercontent.google.com/download?id=100T32uRVYrA56whwFOn3Ul8BWEFyHbMF&export=download&confirm=t",
+ "apkBytes": 26213524,
+ "apkSha256": "0df3f72deb0b0050989df096e9d5cbb8a4f443804a8be175c5ef640fd3f30137",
+ "notes": "تبويب «الاستوديو»: القنوات التلاتة في شاشة واحدة — مشتركين، مشاهدات، النشر الجاي، ومستني موافقتك"
 }
