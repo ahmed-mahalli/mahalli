@@ -1,13 +1,13 @@
 {
  "app": "door",
- "version": "3.0.14",
- "code": 122,
+ "version": "3.0.15",
+ "code": 123,
  "minCode": 121,
  "patch": "",
  "patchSha256": "",
  "patchBytes": 0,
- "apk": "https://drive.usercontent.google.com/download?id=100T32uRVYrA56whwFOn3Ul8BWEFyHbMF&export=download&confirm=t",
+ "apk": "https://drive.usercontent.google.com/download?id=17jec50BpBL6Ok8B_60ZO6IJwldwKZlfp&export=download&confirm=t",
  "apkBytes": 26213524,
- "apkSha256": "0df3f72deb0b0050989df096e9d5cbb8a4f443804a8be175c5ef640fd3f30137",
- "notes": "تبويب «الاستوديو»: القنوات التلاتة في شاشة واحدة — مشتركين، مشاهدات، النشر الجاي، ومستني موافقتك"
+ "apkSha256": "72fd4c994704ffa5abd4a6fdec11867a7d434e98ba4de5d0fb9bcca6839c8c9d",
+ "notes": "استوديو: مشاهدات كل حلقة طويلة + «مستني موافقتك» من حالة الفيديو الحقيقية"
 }
