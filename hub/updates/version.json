@@ -1,13 +1,13 @@
 {
  "app": "door",
- "version": "3.0.19",
- "code": 127,
+ "version": "3.0.21",
+ "code": 129,
  "minCode": 121,
  "patch": "",
  "patchSha256": "",
  "patchBytes": 0,
- "apk": "https://drive.usercontent.google.com/download?id=1JIvVoTac5lLZiITwlkfRPkldv5BzBqPg&export=download&confirm=t",
- "apkBytes": 26201236,
- "apkSha256": "4fb901af3e294b99d23bda15c136e658bde384edf700a6b32e0c63bec8ed53bf",
- "notes": "شاشة الاستوديو: «مش عارف» بدل «مفيش»، وكارت التحديث بقى شريط ثابت"
+ "apk": "https://drive.usercontent.google.com/download?id=1ZAa4ms8csBxKMrqbBid5Ixt5feGqbqKn&export=download&confirm=t",
+ "apkBytes": 26209428,
+ "apkSha256": "8a673c2628d8d1987c2963813dddc52b9b7d779875caf6c8832bf5a19a83c1cf",
+ "notes": "لوجو ريجينا الرسمي في المتجر + شريط التحديث الثابت + شاشة الاستوديو الصادقة"
 }
