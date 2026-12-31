@@ -1,13 +1,13 @@
 {
  "app": "door",
- "version": "3.0.25",
- "code": 133,
+ "version": "3.0.27",
+ "code": 135,
  "minCode": 121,
  "patch": "",
  "patchSha256": "",
  "patchBytes": 0,
- "apk": "https://drive.usercontent.google.com/download?id=1hdpIOhI36rnGSNEJbC0L6stx0NW0I66V&export=download&confirm=t",
- "apkBytes": 26209428,
- "apkSha256": "b38e6023d29ca8115ada928cbbf001794d35d9f3c038a2cbe4046150b7d76e51",
- "notes": "بيانات القنوات محدّثة (٤٨ حلقة وريل بحالتها الحقيقية) + لوجو ريجينا + صورة معاينة جديدة + شريط تحديث ثابت"
+ "apk": "https://drive.usercontent.google.com/download?id=10xX4BAD6ETkSvUwOCi8EUBYaK4g28Nsa&export=download&confirm=t",
+ "apkBytes": 26213524,
+ "apkSha256": "9378cf279d90ece629a336b837f0a12605eaec9f4a389306ce0706eab5e0d8fc",
+ "notes": "شاشة «النهاردة» في الاستوديو: اللي نزل النهاردة حلقة حلقة + «النظام» بيوري شغل النهاردة بالتفصيل"
 }
