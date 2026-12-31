@@ -667,6 +667,7 @@
       if (filter === 'all') return true;
       if (filter === 'ar' || filter === 'en') return c.lang === filter;
       if (filter === 'fast') return (c.tags || []).indexOf('fast') > -1;
+      if (filter === 'gt') return !!c.hard;
       if (filter === 'base') return !c.pack;
       if (filter.indexOf('pack:') === 0) return c.pack === filter.slice(5);
       return true;
@@ -682,6 +683,7 @@
       const shown = all.slice(0, limit);
       const doneCount = clips.filter((c) => state.clips[c.id]).length;
       const chips = [['all', 'الكل'], ['ar', 'عربي'], ['en', 'English']];
+      if (clips.some((c) => c.hard)) chips.push(['gt', 'صعب GoTranscript']);
       if (clips.some((c) => (c.tags || []).indexOf('fast') > -1)) chips.push(['fast', 'سريع']);
       if (packIds.length) chips.push(['base', 'الأساسية']);
       packIds.forEach((id) => chips.push(['pack:' + id, packLabel(id)]));

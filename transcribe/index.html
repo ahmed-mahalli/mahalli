@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-app-version="1.5.2">
+<html lang="ar" dir="rtl" data-app-version="1.6.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -140,17 +140,6 @@ window.addEventListener('unhandledrejection', function (e) {
     document.body.appendChild(el);
   }
   next();
-  if (overlay) {
-    setTimeout(function () {
-      if (!window.__TAFREEG_BOOT_OK) {
-        try {
-          localStorage.removeItem('tafreeg.v1.bundle');
-          localStorage.setItem('tafreeg.v1.bundle.rolledback', String(Date.now()));
-        } catch (e) { }
-        location.reload();
-      }
-    }, 8000);
-  }
 })();
 </script>
 </body>

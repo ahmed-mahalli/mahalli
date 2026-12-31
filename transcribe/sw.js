@@ -1,6 +1,6 @@
 /* تفريغ service worker — only touches its own caches on this origin */
 const PREFIX = 'tafreeg-';
-const V = PREFIX + 'v1.5.2';
+const V = PREFIX + 'v1.6.0';
 const CORE = [
   './', './index.html', './app.css', './app.js', './modules/rules-linter.js', './modules/analytics.js', './modules/smart-report.js', './modules/coach.js', './check.js', './check-tafreeg.js', './modules/tracks.js', './modules/update.js', './modules/numbers.js', './manifest.webmanifest', './door.json',
   './data/app.json', './data/transcribe/rules.json', './data/transcribe/typing.json',

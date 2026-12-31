@@ -1,25 +1,26 @@
 {
- "version": "1.5.2",
- "base": "1.5.1",
- "released": "2026-12-26",
- "kind": "content",
+ "version": "1.6.0",
+ "base": "1.5.2",
+ "released": "2026-12-31",
+ "kind": "full",
  "notes": [
-  "تحديث صغير من جوه التطبيق: بينزّل اللي اتغير بس (غالبًا أقل من 200 كيلوبايت)",
-  "شاشة «التحديثات» في تقدّمي: فحص وتنزيل بضغطة، وحجم التحديث بالكيلوبايت",
-  "رجوع تلقائي للنسخة المضمّنة لو التحديث ما اشتغلش",
-  "برومبتات كتابة جديدة: شكر عميل، ورد على تقييم سلبي"
+  "١٠ مقاطع تدريب صعبة بنفس روح شغل GoTranscript: سرعة كلام أعلى، خط تليفون، أسماء وأرقام ومصطلحات — فصحى ومصري وإنجليزي",
+  "فلتر جديد «صعب GoTranscript» في قائمة المقاطع",
+  "فتح أسرع وحجم أصغر: الدروس بجودة أنسب لشاشة الجهاز، والتطبيق أخف بحوالي ٤ ميجا",
+  "قواعد GoTranscript والتحليل وتمرين أضعف الكلمات زي ما هي"
  ],
- "content": {
-  "url": "content-1.5.2.json",
-  "sha256": "e568aa2a0c66ab0dee803b77e9573b1b08b230062ce032c153b1dc549ba4b3ea",
-  "size": 123183
- },
  "full": {
   "android": {
-   "url": "https://drive.google.com/file/d/14HeKsd9hFnjcxS3roS13c9Xm1THFvjnr/view"
+   "url": "https://drive.google.com/file/d/1FTKi49HVtmxeO__yEhLNDYPlAtqRQ_4J/view",
+   "size": 21046153,
+   "sha256": "e21763f6406e48f7b2c55fad5a6e96030a9f2fe8120b6dc1ad714fcc7bb4c322",
+   "versionCode": 23,
+   "versionName": "1.6.0"
   },
   "windows": {
-   "url": "https://drive.google.com/file/d/14_bNjuDxwOj__1OfBl9v7nt-03cdxHiG/view"
+   "url": "https://drive.google.com/file/d/1zy5R8FkvdON89ZsW9WGsYz-WMusNR-6x/view",
+   "size": 21048850,
+   "sha256": "e49b2e9c347e93a14aa4fdaefdf40ccaf35168b4284755bbc86edaae2e74b9ae"
   }
  }
 }
