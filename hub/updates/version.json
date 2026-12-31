@@ -1,13 +1,13 @@
 {
  "app": "door",
- "version": "3.0.17",
- "code": 125,
+ "version": "3.0.19",
+ "code": 127,
  "minCode": 121,
  "patch": "",
  "patchSha256": "",
  "patchBytes": 0,
- "apk": "https://drive.usercontent.google.com/download?id=1vNSeYCSLw5_rBpOKzuPIQN4wtf4-s95-&export=download&confirm=t",
+ "apk": "https://drive.usercontent.google.com/download?id=1JIvVoTac5lLZiITwlkfRPkldv5BzBqPg&export=download&confirm=t",
  "apkBytes": 26201236,
- "apkSha256": "ff547f2a5991780bcdba0724763998c44bf9ab3296c970af43bd80676e1c9eee",
- "notes": "الاستوديو: «مش عارف — المصدر واقع» بدل «مفيش»، ورقم ٧ أيام بيتخبّى لو عدّى ٢٤ ساعة متجمد"
+ "apkSha256": "4fb901af3e294b99d23bda15c136e658bde384edf700a6b32e0c63bec8ed53bf",
+ "notes": "شاشة الاستوديو: «مش عارف» بدل «مفيش»، وكارت التحديث بقى شريط ثابت"
 }
