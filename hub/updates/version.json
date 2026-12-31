@@ -1,13 +1,13 @@
 {
  "app": "door",
- "version": "3.0.15",
- "code": 123,
+ "version": "3.0.17",
+ "code": 125,
  "minCode": 121,
  "patch": "",
  "patchSha256": "",
  "patchBytes": 0,
- "apk": "https://drive.usercontent.google.com/download?id=17jec50BpBL6Ok8B_60ZO6IJwldwKZlfp&export=download&confirm=t",
- "apkBytes": 26213524,
- "apkSha256": "72fd4c994704ffa5abd4a6fdec11867a7d434e98ba4de5d0fb9bcca6839c8c9d",
- "notes": "استوديو: مشاهدات كل حلقة طويلة + «مستني موافقتك» من حالة الفيديو الحقيقية"
+ "apk": "https://drive.usercontent.google.com/download?id=1vNSeYCSLw5_rBpOKzuPIQN4wtf4-s95-&export=download&confirm=t",
+ "apkBytes": 26201236,
+ "apkSha256": "ff547f2a5991780bcdba0724763998c44bf9ab3296c970af43bd80676e1c9eee",
+ "notes": "الاستوديو: «مش عارف — المصدر واقع» بدل «مفيش»، ورقم ٧ أيام بيتخبّى لو عدّى ٢٤ ساعة متجمد"
 }
