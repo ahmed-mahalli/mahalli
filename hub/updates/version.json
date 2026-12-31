@@ -1,13 +1,13 @@
 {
  "app": "door",
- "version": "3.0.21",
- "code": 129,
+ "version": "3.0.23",
+ "code": 131,
  "minCode": 121,
  "patch": "",
  "patchSha256": "",
  "patchBytes": 0,
- "apk": "https://drive.usercontent.google.com/download?id=1ZAa4ms8csBxKMrqbBid5Ixt5feGqbqKn&export=download&confirm=t",
+ "apk": "https://drive.usercontent.google.com/download?id=157HlHAoO0Bxgl8uL8PWA-iWgbG-GRc-2&export=download&confirm=t",
  "apkBytes": 26209428,
- "apkSha256": "8a673c2628d8d1987c2963813dddc52b9b7d779875caf6c8832bf5a19a83c1cf",
- "notes": "لوجو ريجينا الرسمي في المتجر + شريط التحديث الثابت + شاشة الاستوديو الصادقة"
+ "apkSha256": "16d841fdf1c26eb25928387b6a977f271877cb54d4c1bd539bdeea18b0d1f3e0",
+ "notes": "لوجو ريجينا الرسمي في المتجر + صورة معاينة جديدة + شريط تحديث ثابت + شاشة استوديو صادقة"
 }
