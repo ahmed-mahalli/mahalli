@@ -1,13 +1,13 @@
 {
  "app": "door",
- "version": "3.0.27",
- "code": 135,
+ "version": "3.0.29",
+ "code": 137,
  "minCode": 121,
  "patch": "",
  "patchSha256": "",
  "patchBytes": 0,
- "apk": "https://drive.usercontent.google.com/download?id=10xX4BAD6ETkSvUwOCi8EUBYaK4g28Nsa&export=download&confirm=t",
+ "apk": "https://drive.usercontent.google.com/download?id=1DHgxUrUkZ6m4sUzLr0J6UMt82j8CLYsu&export=download&confirm=t",
  "apkBytes": 26213524,
- "apkSha256": "9378cf279d90ece629a336b837f0a12605eaec9f4a389306ce0706eab5e0d8fc",
- "notes": "شاشة «النهاردة» في الاستوديو: اللي نزل النهاردة حلقة حلقة + «النظام» بيوري شغل النهاردة بالتفصيل"
+ "apkSha256": "f586311874d3fbffb843da7e2e3b45ce20f1494c32558f7367904651045938c8",
+ "notes": "الاستوديو: مشاهدات القناة + التحويل (مشترك لكل ألف مشاهدة) + أرقام ٢/١ وأرقام آخر ٧ أيام"
 }
