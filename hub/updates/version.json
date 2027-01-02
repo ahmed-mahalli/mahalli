@@ -1,13 +1,13 @@
 {
  "app": "door",
- "version": "3.0.29",
- "code": 137,
+ "version": "3.0.31",
+ "code": 139,
  "minCode": 121,
  "patch": "",
  "patchSha256": "",
  "patchBytes": 0,
- "apk": "https://drive.usercontent.google.com/download?id=1DHgxUrUkZ6m4sUzLr0J6UMt82j8CLYsu&export=download&confirm=t",
+ "apk": "https://drive.usercontent.google.com/download?id=1tO4DpJFLGeuVOybSB5EPnLbdu2VPLQPa&export=download&confirm=t",
  "apkBytes": 26213524,
- "apkSha256": "f586311874d3fbffb843da7e2e3b45ce20f1494c32558f7367904651045938c8",
- "notes": "الاستوديو: مشاهدات القناة + التحويل (مشترك لكل ألف مشاهدة) + أرقام ٢/١ وأرقام آخر ٧ أيام"
+ "apkSha256": "a425315b902edb1412ae47691e8fcd07b4e5c1e789badc5f7a2106cbdbe76f29",
+ "notes": "الاستوديو: كل فيديو مستني موافقة بيوري مستني بقاله قد إيه"
 }
