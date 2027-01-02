@@ -1,6 +1,6 @@
 /* ===== ver.js ===== */
-window.DOOR_VER="3.0.29";
-window.DOOR_VC=137;
+window.DOOR_VER="3.0.31";
+window.DOOR_VC=139;
 
 /* ===== diag.js ===== */
 /* diag.js - in-app diagnostics + crash reporting. No dependencies, ES5, safe to load first.
@@ -610,13 +610,24 @@ s.textContent = [
 ].join('');
 document.head.appendChild(s);
 }
+function ageTxt(iso) {
+var t = Date.parse(String(iso || ''));
+if (isNaN(t)) return '';
+var d = Math.floor((Date.now() - t) / 86400000);
+if (d < 0) d = 0;
+if (d === 0) return 'مستني من النهاردة';
+if (d === 1) return 'مستني يوم';
+if (d === 2) return 'مستني يومين';
+if (d <= 10) return 'مستني ' + ar(d) + ' أيام';
+return 'مستني ' + ar(d) + ' يوم';
+}
 function askBlock(list) {
 if (!list.length) {
 return '<div class="st-ask st-ask-empty"><div class="st-ask-h"><span class="st-ask-n st-ask-zero">٠</span>مفيش حاجة مستنية موافقتك دلوقتي</div></div>';
 }
 var items = list.map(function (w) {
 return '<li><span class="st-dot"></span><b>' + esc(w.t) + '</b>' +
-'<small>' + esc(w.ch) + ' · ' + esc(w.w) + '</small></li>';
+'<small>' + esc(w.ch) + ' · ' + esc(w.w) + (w.since ? ' · ' + ageTxt(w.since) : '') + '</small></li>';
 }).join('');
 return '<div class="st-ask"><div class="st-ask-h"><span class="st-ask-n">' + ar(list.length) + '</span>مستني موافقتك</div>' +
 '<ul>' + items + '</ul></div>';
@@ -747,7 +758,7 @@ return;
 }
 var asks = [];
 d.channels.forEach(function (c) {
-(c.waiting || []).forEach(function (w) { asks.push({ t: w.t, w: w.w, ch: c.n }); });
+(c.waiting || []).forEach(function (w) { asks.push({ t: w.t, w: w.w, ch: c.n, since: w.since }); });
 });
 host.innerHTML =
 '<div class="st-head"><span class="st-title">الاستوديو</span>' +
