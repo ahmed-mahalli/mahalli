@@ -1,6 +1,6 @@
 /* ===== ver.js ===== */
-window.DOOR_VER="3.0.27";
-window.DOOR_VC=135;
+window.DOOR_VER="3.0.29";
+window.DOOR_VC=137;
 
 /* ===== diag.js ===== */
 /* diag.js - in-app diagnostics + crash reporting. No dependencies, ES5, safe to load first.
@@ -517,6 +517,10 @@ if (n === null || n === undefined) return '—';
 if (n === 0) return '٠';
 return (n > 0 ? '+' : '−') + ar(Math.abs(n));
 }
+function dec(n) {
+if (n === null || n === undefined || isNaN(n)) return '—';
+return ar(Number(n).toFixed(1).replace('.', '\u066b'));
+}
 function clock(iso) {
 var m = /T(\d{2}):(\d{2})/.exec(String(iso || ''));
 if (!m) return '';
@@ -688,13 +692,17 @@ if (v7 !== null && v7 !== undefined) {
 var t7 = Date.parse(yt.views7d_asof || '');
 if (isNaN(t7) || (Date.now() - t7) > 86400000) stale7 = true;
 }
+var viewsN = yt.totalViews, convTxt = '—';
+if (viewsN && viewsN > 0 && yt.subs !== null && yt.subs !== undefined) convTxt = dec(yt.subs / viewsN * 1000);
+var convRow = '<div class="st-row"><span class="st-lbl">مشاهدات القناة</span><span class="st-v">' + ar(viewsN) + '</span></div>' +
+'<div class="st-row"><span class="st-lbl">التحويل</span><span class="st-v">' + convTxt + '<small>مشترك لكل ألف مشاهدة</small></span></div>';
 var kpis = '<div class="st-kpis">' +
 '<div class="st-kpi"><b>' + ar(yt.subs) + '</b><span>مشترك على يوتيوب</span></div>' +
 (stale7
 ? '<div class="st-kpi"><b>—</b><span>محتاج تحديث</span></div>'
 : (no7
 ? '<div class="st-kpi"><b>—</b><span>' + (srcDown() ? 'مش عارف — المصدر واقع' : 'مفيش فيديو نزل في آخر ٧ أيام') + '</span></div>'
-: '<div class="st-kpi"><b>' + ar(yt.views7d) + '</b><span>مشاهدة لفيديوهات آخر ٧ أيام</span></div>')) +
+: '<div class="st-kpi"><b>' + ar(yt.views7d) + '</b><span>' + (yt.views7d_window ? ('مشاهدة · ' + esc(yt.views7d_window)) : 'مشاهدة لفيديوهات آخر ٧ أيام') + '</span></div>')) +
 '</div>';
 var ttRow = '';
 if (tt && tt.followers !== null && tt.followers !== undefined) {
@@ -712,7 +720,7 @@ c.ready.map(function (r) { return esc(r.t); }).join(' · ') + '</span></div>'
 var note = c.note ? '<div class="st-row"><span class="st-lbl">ملاحظة</span><span class="st-v">' + esc(c.note) + '</span></div>' : '';
 return '<div class="st-card">' +
 '<div class="st-ch"><span class="st-n">' + esc(c.n) + '</span><span class="st-k">' + esc(c.k || '') + '</span></div>' +
-kpis + ttRow + epsBlock(c) + nextRow(c.next) + waiting + ready + note + '</div>';
+kpis + convRow + ttRow + epsBlock(c) + nextRow(c.next) + waiting + ready + note + '</div>';
 }
 function cmpLine(c) {
 var w = c.wow || {};
